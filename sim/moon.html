@@ -294,11 +294,12 @@ body.mob-hud-on #hhWarn{font-size:13px;padding:6px 12px}
 <button id="orbBtn"></button>
 <div id="err"><div><h2>3B kütüphane yüklenemedi</h2><p>İnternet bağlantısını kontrol edip sayfayı yenile.</p></div></div>
 
-<script type="importmap">{"imports":{"three":"./assets/lib/three.module.min.js","lbl-sys":"./assets/lib/lbl-systems.js","lbl-mp":"./assets/lib/lbl-multiplayer.js"}}</script>
+<script type="importmap">{"imports":{"three":"./assets/lib/three.module.min.js","lbl-sys":"./assets/lib/lbl-systems.js","lbl-mp":"./assets/lib/lbl-multiplayer.js","lbl-prog":"./assets/lib/lbl-progression.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import { createSimulationEnhancements } from 'lbl-sys';
 import { createMultiplayer } from 'lbl-mp';
+import { createProgressionSystem } from 'lbl-prog';
 
 /* ================= Temel ================= */
 const canvas=document.getElementById('gl');
@@ -1728,8 +1729,15 @@ const rideBtn=document.createElement('div');
 rideBtn.id='rideBtn';rideBtn.textContent='SÜR 🛻';
 document.body.appendChild(rideBtn);
 function setRideBtn(txt,show){rideBtn.textContent=txt;rideBtn.style.display=show?'block':'none'}
+function canMountVehicle(){
+ if(typeof THROWN!=='undefined'&&THROWN.on)return false;
+ if(typeof P==='undefined')return true;
+ const surf=Math.max(H(P.x,P.z),typeof SYS!=='undefined'?SYS.getBuildSurfaceY(P.x,P.z,P.y):-1e9);
+ return !!P.onG&&Math.abs(P.y-surf)<0.85;
+}
 function callRover(){
  if(HELI.on||(typeof MP!=='undefined'&&MP.isPassenger()))return;
+ if(!RIDE.on&&!canMountVehicle()){showFlash(LANG==='en'?'Cannot call or mount rover mid-air or during a storm!':'Havadayken veya fırtınada rover çağıramazsın!');return;}
  if(RIDE.on){dismountRover();return}
  if(ROVER.state==='arriving'){return}
  /* yanına geleceği nokta: kâşifin 4 m önü */
@@ -1738,6 +1746,7 @@ function callRover(){
  showFlash(tx('roverCall'));
 }
 function mountRover(){
+ if(!canMountVehicle()){showFlash(LANG==='en'?'Cannot mount rover mid-air or during a storm!':'Havadayken veya fırtınada rovera binemezsin!');return;}
  if(typeof SYS!=='undefined'&&SYS.isBuildMode())SYS.toggleBuildMode(false);
  RIDE.on=true;RIDE.cooldown=.6;
  RIDE.vel=0;RIDE.vx=0;RIDE.vz=0;RIDE.steer=0;RIDE.yawRate=0;RIDE.pitch=0;RIDE.roll=0;RIDE.suspY=0;RIDE.suspVy=-0.6;
@@ -1747,7 +1756,7 @@ function mountRover(){
 }
 function dismountRover(){
  if(!RIDE.on)return;
- const parkX=P.x,parkY=P.y,parkZ=P.z,parkYaw=P.yaw;
+ const parkX=P.x,parkZ=P.z,parkYaw=P.yaw,parkY=Math.max(H(P.x,P.z),typeof SYS!=='undefined'?SYS.getBuildSurfaceY(P.x,P.z,P.y):-1e9);
  /* inerken yandan bir adım öteye bırak */
  P.x+= Math.cos(P.yaw)*2.4; P.z+= -Math.sin(P.yaw)*2.4;
  ROVER.x=parkX;ROVER.z=parkZ;ROVER.yaw=parkYaw;ROVER.state='wait';ROVER.wait=8;
@@ -1771,7 +1780,7 @@ function tickRover(dt){
    ROVER.yaw=Math.atan2(dx,dz);
   }else{
    ROVER.state='wait';ROVER.wait=14;ROVER.arrive=1;
-   if(ROVER.autoMount&&!RIDE.on){ROVER.autoMount=false;mountRover();}
+   if(ROVER.autoMount&&!RIDE.on&&canMountVehicle()){ROVER.autoMount=false;mountRover();}
    else{showFlash(tx('roverHere'));}
   }
  }else if(ROVER.state==='wait'){
@@ -2088,6 +2097,7 @@ function heliMode(){HELI.assist=!HELI.assist;if(!HELI.assist)HELI.proColl=HELI.l
 function heliNear(){if(typeof MP!=='undefined'&&MP.hasSharedVehicles())return false;return Math.hypot(HELI.x-P.x,HELI.z-P.z)<5&&HELI.landed}
 function boardHeli(force){
  if(HELI.on||!started||(typeof MP!=='undefined'&&MP.isPassenger()))return;
+ if(!force&&!canMountVehicle()){showFlash(LANG==='en'?'Cannot board mid-air or during a storm!':'Havadayken veya fırtınada araca binemezsin!');return;}
  if(typeof SYS!=='undefined'&&SYS.isBuildMode())SYS.toggleBuildMode(false);
  if(!force&&!heliNear())return;
  if(RIDE.on)dismountRover();
@@ -2566,7 +2576,9 @@ function buildBases(){
  makePad(s.x,s.z);
  for(let i=ROCKS.length-1;i>=0;i--){const r=ROCKS[i];if(Math.hypot(r.x-s.x,r.z-s.z)<4.8)ROCKS.splice(i,1)}
  addBase(2,s.x,s.z,s.x+9,s.z-2)}
-function nearestBase(x,z){let b=null,d=1e9;for(const q of BASES){const e=Math.hypot(q.padX-x,q.padZ-z);if(e<d){d=e;b=q}}return {b,d}}
+function nearestBase(x,z){let b=null,d=1e9;for(const q of BASES){const e=Math.hypot(q.padX-x,q.padZ-z);if(e<d){d=e;b=q}}
+ if(typeof SYS!=='undefined'&&SYS.getPersonalFuelStations){for(const q of SYS.getPersonalFuelStations()){const e=Math.hypot(q.padX-x,q.padZ-z);if(e<d){d=e;b=q}}}
+ return {b,d}}
 
 /* ---------- ARAYÜZ ---------- */
 {const st=document.createElement('style');st.textContent=`
@@ -3259,7 +3271,7 @@ function ageCheck(){
 function showAgeMsg(key){$('ageMsg').textContent=tx(key);$('ageMsg').classList.add('on')}
 function hideAgeMsg(){$('ageMsg').classList.remove('on')}
 function nameOk(){return ($('nameIn').value||'').trim()!==''}
-document.querySelectorAll('#langbar button').forEach(b=>{b.onclick=()=>{LANG=b.dataset.lang;applyLang();MP.updateLang();SYS.refreshTexts()}});
+document.querySelectorAll('#langbar button').forEach(b=>{b.onclick=()=>{LANG=b.dataset.lang;applyLang();MP.updateLang();SYS.refreshTexts();PROG.refreshTexts()}});
 $('nameIn').addEventListener('input',readName);
 $('ageIn').addEventListener('input',()=>{if(readAge()!=='')ageCheck();else{$('ageIn').classList.remove('bad');hideAgeMsg();ageBlock=''}});
 $('ageIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&ready){e.preventDefault();goBtn.click()}});
@@ -3276,7 +3288,7 @@ goBtn.onclick=()=>{
 document.getElementById('finb').onclick=()=>{document.getElementById('fin').style.display='none'};
 rideBtn.onclick=()=>{
  if(RIDE.cooldown>0)return;
- if(RIDE.on)dismountRover();else mountRover();
+ if(RIDE.on)dismountRover();else if(canMountVehicle())mountRover();
 };
 
 /* ================= Döngü ================= */
@@ -3291,8 +3303,17 @@ const SYS=createSimulationEnhancements({
  showFlash,showCard,card,setHint,tx,
  getMP:()=>MP,
  getActiveLocalHeliId:()=>MP.getActiveVehId(),
- getFuelLabOpen:()=>typeof fuelLabOpen==='function'&&fuelLabOpen(),
- getIntroOpen:()=>typeof intro!=='undefined'&&intro.classList.contains('on')
+ getFuelLabOpen:()=>(typeof fuelLabOpen==='function'&&fuelLabOpen())||(typeof PROG!=='undefined'&&PROG.isModalOpen()),
+ getIntroOpen:()=>typeof intro!=='undefined'&&intro.classList.contains('on'),
+ isLaunching:()=>typeof PROG!=='undefined'&&PROG.isLaunching(),
+ onInspectVehicle:(vid)=>typeof PROG!=='undefined'&&PROG.onInspectVehicle(vid),
+ onBuildPiece:(tp)=>typeof PROG!=='undefined'&&PROG.onBuildPiece(tp),
+ onPickupCanister:()=>typeof PROG!=='undefined'&&PROG.onPickupCanister(),
+ onStoreOrRefuelCanister:()=>typeof PROG!=='undefined'&&PROG.onStoreOrRefuelCanister(),
+ onSoloPadSpawn:(type,x,z)=>{
+  if(type==='rover'){ROVER.x=x;ROVER.z=z;ROVER.state='wait';ROVER.wait=30;if(ROVER.obj){ROVER.obj.visible=true;ROVER.obj.position.set(x,H(x,z),z);}showFlash(LANG==='en'?'🚙 Rover spawned on your pad!':'🚙 Pistinde Rover hazır!');}
+  else if(type==='heli'){HELI.x=x;HELI.z=z;HELI.y=H(x,z);HELI.landed=true;HELI.batt=1;showFlash(LANG==='en'?'🚀 Explorer-1 spawned on your pad!':'🚀 Pistinde Kâşif-1 hazır!');}
+ }
 });
 const MP=createMultiplayer({
  THREE,scene,camera,LBL,LBL_SCALE,
@@ -3307,6 +3328,7 @@ const MP=createMultiplayer({
  getRoverSpawnPos:()=>({x:-6.5,z:-2.0}),
  showFlash:showFlash,
  onLocalWave:()=>{AVFX.waveUntil=performance.now()/1000+1.6},
+ canPlayerBoard:()=>canMountVehicle(),
  onBuildsUpdate:(buildsMap)=>SYS.applyRemoteBuilds(buildsMap),
  onBoardSharedVehicle:(v)=>{
   if(v.type==='heli'){
@@ -3353,6 +3375,24 @@ const MP=createMultiplayer({
   found,
   avatar:LZS.cfg
  })
+});
+const PROG=createProgressionSystem({
+ THREE,scene,camera,P,KID,HELI,RIDE,H,
+ isMoon:true,
+ getLang:()=>LANG,
+ getStarted:()=>started,
+ showFlash,
+ getExplorerName:()=>EXPLORER,
+ getAge:()=>readAge(),
+ getAvatarCfg:()=>LZS.cfg,
+ getMP:()=>MP,
+ getAudio:()=>SYS.audio,
+ onBeforeLaunch:()=>{
+  if(SYS.isBuildMode())SYS.toggleBuildMode(false);
+  if(MP.isPassenger())MP.exitPassenger();
+  if(RIDE.on)dismountRover();
+  if(HELI.on)heliDoExit();
+ }
 });
 const clock=new THREE.Clock(),tmp=new THREE.Vector3();
 function frame(){
@@ -3600,8 +3640,8 @@ function frame(){
    if(d<70&&d>3){tmp.set(v.x,v.y+v.top,v.z).project(camera);if(tmp.z<1&&Math.abs(tmp.x)<1.05&&Math.abs(tmp.y)<1.05){v.tag.style.display='block';v.tag.style.left=((tmp.x+1)/2*innerWidth)+'px';v.tag.style.top=((1-tmp.y)/2*innerHeight)+'px';v.tag.textContent=v.n+' · '+Math.round(d)+' m'}else v.tag.style.display='none'}else v.tag.style.display='none'}
   /* rover yanına geldiyse SÜR düğmesi açılır */
   const rd=Math.hypot(ROVER.x-P.x,ROVER.z-P.z);
-  if(!RIDE.on&&!HELI.on&&!MP.isPassenger()&&ROVER.state==='wait'&&rd<7.5){setRideBtn(tx('rideMount'),true);setHint(tx('hintRide'))}
-  else if(!RIDE.on&&ROVER.state!=='wait')setRideBtn('',false);
+  if(!RIDE.on&&!HELI.on&&!MP.isPassenger()&&canMountVehicle()&&ROVER.state==='wait'&&rd<7.5){setRideBtn(tx('rideMount'),true);setHint(tx('hintRide'))}
+  else if(!RIDE.on)setRideBtn('',false);
 
   SYS.updateVehicleInspect(near,nd,nextU,nu,found);
   const tgt=nextU||near;
@@ -3690,7 +3730,7 @@ function frame(){
  tickRover(dt);
  tickHeliWorld(dt,t);
 
- SYS.tick(dt);MP.tick(dt);tickQual();renderer.render(scene,camera);requestAnimationFrame(frame)}
+ SYS.tick(dt);PROG.tick(dt);MP.tick(dt);tickQual();renderer.render(scene,camera);requestAnimationFrame(frame)}
 /* ================= LBL: avatar tasarım ekranı ================= */
 const LZ={tr:{title:n=>`${n}, avatarını tasarla!`,sub:'Her özellikten birini seç. Avatarı sürükleyerek 360° çevirebilirsin.',
   drag:'↔ Sürükle: 360° döndür',spin:'⟳ 360° tur',walk:'🚶 Yürüt',stop:'⏸ Durdur',rand:'🎲 Rastgele',back:'← Geri',go:"Ay'a in 🚀",
@@ -3838,6 +3878,7 @@ window.__SIM_API = {
     if (!started) return 'not-started';
     if (MP.isPassenger()) { MP.exitPassenger(); return 'passenger-exit'; }
     if (HELI.on) { heliExitReq(); return HELI.landed ? 'heli-exit' : 'heli-air'; }
+    if (!RIDE.on && !canMountVehicle()) { showFlash(LANG==='en'?'Cannot board mid-air or during a storm!':'Havadayken veya fırtınada araca binemezsin!'); return 'air-blocked'; }
     if (!RIDE.on && MP.tryBoardNearestShared()) { return 'shared-board'; }
     if (heliNear()) { if (!HELI.introSeen) openIntro(); else boardHeli(); return 'heli-board'; }
     if (RIDE.cooldown > 0) return 'cooldown';
@@ -3937,6 +3978,38 @@ window.__SIM_API = {
 })();
 
 applyLang();setReady();
+
+/* ---- Gezegenler Arası Roket İnişi (Başlangıç/Avatar ekranını atlayıp doğrudan iniş yap) ---- */
+(function checkRocketArrival(){
+ const q=new URLSearchParams(location.search);
+ const arr=window.__AUTO_ARRIVE||(q.get('arrive')==='1'?{from:q.get('from')||''}:null);
+ if(!arr)return;
+ try{
+  const saved=JSON.parse(localStorage.getItem(LBL_STORAGE)||'null');
+  if(arr.explorer)EXPLORER=arr.explorer;
+  else if(saved&&saved.name)EXPLORER=saved.name;
+  const nEl=$('nameIn'),aEl=$('ageIn');
+  if(nEl&&EXPLORER)nEl.value=EXPLORER;
+  if(aEl&&(arr.age||(saved&&saved.age)))aEl.value=String(arr.age||saved.age);
+  if(arr.avatar)Object.assign(LZS.cfg,arr.avatar);
+  else if(saved&&saved.avatar)Object.assign(LZS.cfg,saved.avatar);
+  lblFillKid(KID,{...LZS.cfg});
+ }catch(e){}
+ const stEl=$('start');if(stEl)stEl.style.display='none';
+ const dsEl=$('lblDesign');if(dsEl)dsEl.classList.remove('on');
+ started=true;initAudio();
+ $('orbBtn').style.display='block';
+ MP.start();
+ setHint(tx('hintLander'));
+ setTimeout(()=>{
+  showFlash(arr.reset
+   ?(LANG==='en'?'🔄 Restarted from Stage 1 on the Moon!':'🔄 Ay\'da Aşama 1\'den yeniden başladın!')
+   :(true
+    ?(LANG==='en'?'🌕 Safe landing back on the Moon!':'🌕 Ay\'a güvenli dönüş inişi tamamlandı!')
+    :(LANG==='en'?'🔴 Touchdown on Mars! Welcome, Mars Pioneer!':'🔴 Mars\'a yumuşak iniş başarılı! Hoş geldin Mars Öncüsü!')));
+  try{parent.postMessage({type:'lbl-avatar-ready'},'*')}catch(e){}
+ },400);
+})();
 frame();
 </script>
 <script>

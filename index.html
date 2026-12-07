@@ -5705,13 +5705,16 @@ i18nTree(document.body);
   const fsQuick = document.getElementById("simBtnFs");
   if (fsQuick) fsQuick.onclick = toggleSimFullscreen;
 
+  function getSavedPlanet() {
+    try { return localStorage.getItem("lbl_current_planet") === "mars" ? "mars" : "moon"; } catch (e) { return "moon"; }
+  }
   function renderPickAndBars() {
-    const SIMS = [
-      { id: "moon", label: T("🌕 Walk on the Moon", "🌕 Ay'da Yürüyüş"), bg: "#0a0d18" },
-      { id: "mars", label: T("🔴 Walk on Mars", "🔴 Mars'ta Yürüyüş"), bg: "#2a0e08" }
-    ];
-    pick.innerHTML = SIMS.map(m => `<button type="button" class="chip ${current === m.id ? 'on' : ''}" data-sim="${m.id}">${m.label}</button>`).join("") +
-      (current && typeof regionName === "function" ? `<button type="button" class="chip" data-region>🗺️ ${regionName(current, getRegion(current))} · ${T("change", "değiştir")}</button>` : "");
+    const activePlanet = current || getSavedPlanet();
+    const locLabel = activePlanet === "mars"
+      ? T("🔴 Mission Location: MARS (Fly Rocket to Moon)", "🔴 Görev Konumu: MARS (Roketle Ay'a Dön)")
+      : T("🌕 Mission Location: MOON (Invent Rocket → Mars)", "🌕 Görev Konumu: AY (Roket İcat Et → Mars'a Uç)");
+    pick.innerHTML = `<span class="chip on" style="cursor:default">${locLabel}</span>` +
+      (activePlanet && typeof regionName === "function" ? `<button type="button" class="chip" data-region>🗺️ ${regionName(activePlanet, getRegion(activePlanet))} · ${T("region", "bölge")}</button>` : "");
     const sk = document.getElementById("simKeys");
     if (sk) sk.textContent = T(
       "WASD / Joystick: move · Shift / ⚡: sprint & turbo · Space / 🚀: jump & brake · Drag: 360° look · H = 🚀 spacecraft (Moon & Mars)",
@@ -5781,7 +5784,7 @@ i18nTree(document.body);
     if (e.target.closest("[data-region]")) openPicker(current || "moon");
   };
 
-  const SIM_VER = "mp-v3";
+  const SIM_VER = "mp-v4";
   const SIM_CACHE = {};
   function decode(id) {
     if (!SIM_CACHE[id]) SIM_CACHE[id] = fetch("sim/" + id + ".html?v=" + SIM_VER).then(r => r.ok ? r.text() : "").catch(() => "");
@@ -5808,7 +5811,9 @@ i18nTree(document.body);
     try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
   }
 
-  async function load(id, force) {
+  let pendingAutoArrive = null;
+  async function load(id, force, arriveData) {
+    pendingAutoArrive = arriveData || null;
     if (!force && current === id && frame) return;
     current = id;
     avatarReady = false;
@@ -5829,6 +5834,7 @@ i18nTree(document.body);
     let simDoc = await decode(id);
     if (current !== id) return;
     simDoc = simDoc.replace("<head>", "<head><script>window.LBL_REGION=" + JSON.stringify(getRegion(id)) + "<\/script>");
+    if (pendingAutoArrive) simDoc = simDoc.replace("<head>", "<head><script>window.__AUTO_ARRIVE=" + JSON.stringify(pendingAutoArrive) + ";<\/script>");
     simDoc = simDoc.replace(
       "lblOpenDesigner(()=>{started=true;initAudio();setHint(tx('hintLander'));$('orbBtn').style.display='block'})",
       "lblOpenDesigner(()=>{started=true;initAudio();setHint(tx('hintLander'));$('orbBtn').style.display='block';try{parent.postMessage({type:'lbl-avatar-ready'},'*')}catch(e){}})"
@@ -5889,12 +5895,23 @@ i18nTree(document.body);
   }
 
   window.addEventListener("message", e => {
-    if (!frame || e.source !== frame.contentWindow || e.data?.type !== "lbl-avatar-ready") return;
-    avatarReady = true;
-    box.classList.add("sim-started");
-    if (controls) controls.classList.add("ready");
-    syncTouchMode();
-    showMobToast(T("Avatar ready! Use the joystick to explore.", "Avatarın hazır! Keşfetmek için joystick'i kullan."));
+    if (!frame || e.source !== frame.contentWindow || !e.data) return;
+    if (e.data.type === "lbl-avatar-ready") {
+      avatarReady = true;
+      box.classList.add("sim-started");
+      if (controls) controls.classList.add("ready");
+      syncTouchMode();
+      showMobToast(T("Avatar ready! Use the joystick to explore.", "Avatarın hazır! Keşfetmek için joystick'i kullan."));
+    } else if (e.data.type === "lbl-planet-transfer") {
+      const tgt = e.data.target === "mars" ? "mars" : "moon";
+      try { localStorage.setItem("lbl_current_planet", tgt); } catch (err) {}
+      showMobToast(tgt === "mars" ? T("🔴 Touching down on Mars!", "🔴 Mars'a iniş yapılıyor!") : T("🌕 Returning to the Moon!", "🌕 Ay'a dönüş inişi yapılıyor!"));
+      load(tgt, true, { from: e.data.from, explorer: e.data.explorer, age: e.data.age, avatar: e.data.avatar });
+    } else if (e.data.type === "lbl-permadeath-reset") {
+      try { localStorage.setItem("lbl_current_planet", "moon"); } catch (err) {}
+      showMobToast(T("🔄 Mission reset — restarting from Stage 1 on the Moon.", "🔄 Görev sıfırlandı — Ay'da Aşama 1'den başlıyorsun."));
+      load("moon", true, { reset: true, explorer: e.data.explorer, age: e.data.age, avatar: e.data.avatar });
+    }
   });
 
   function getApi() {
@@ -5926,6 +5943,7 @@ i18nTree(document.body);
     else if (res === "heli-air") showMobToast(T("Land first, then exit.", "Önce yere in, sonra çık."));
     else if (res === "passenger-exit") showMobToast(T("⬇ Exited vehicle.", "⬇ Araçtan indin."));
     else if (res === "shared-board") showMobToast(T("🚀 Boarded shared vehicle!", "🚀 Ortak araca bindin!"));
+    else if (res === "air-blocked") showMobToast(T("Cannot board mid-air or during a storm!", "Havadayken veya fırtınada araca binemezsin!"));
   }
 
   if (callBtn) callBtn.onclick = handleCallRover;
@@ -6380,8 +6398,8 @@ i18nTree(document.body);
   if (langBtn) langBtn.addEventListener("click", () => setTimeout(() => { renderPickAndBars(); const o = box.querySelector(".region-pick"); if (o) renderPicker(o); }, 30));
 
   const tab = document.querySelector('nav button[data-tab="simSec"]');
-  if (tab) tab.addEventListener("click", () => setTimeout(() => { if (!frame && !box.querySelector(".region-pick")) openPicker("moon"); }, 60));
-  if (document.getElementById("simSec").classList.contains("active")) openPicker("moon");
+  if (tab) tab.addEventListener("click", () => setTimeout(() => { if (!frame && !box.querySelector(".region-pick")) openPicker(getSavedPlanet()); }, 60));
+  if (document.getElementById("simSec").classList.contains("active")) openPicker(getSavedPlanet());
 })();
 </script>
 <script data-goatcounter="https://geridekalanlar.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>

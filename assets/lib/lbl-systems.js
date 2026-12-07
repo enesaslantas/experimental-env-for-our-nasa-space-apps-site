@@ -519,7 +519,9 @@ const BUILD_PIECES = [
   { id: "pillar",     ic: "🏛️", tr: "Kolon", en: "Pillar", w: 0.5, h: 3.2, d: 0.5, walkable: false, solid: true },
   { id: "dome",       ic: "🌐", tr: "Kubbe", en: "Dome", w: 4, h: 3.0, d: 4, walkable: false, solid: false },
   { id: "solar",      ic: "☀️", tr: "Panel", en: "Solar", w: 3.2, h: 1.8, d: 1.6, walkable: false, solid: true },
-  { id: "lamp",       ic: "💡", tr: "Lamba", en: "Lamp", w: 0.5, h: 3.4, d: 0.5, walkable: false, solid: true }
+  { id: "lamp",         ic: "💡", tr: "Lamba", en: "Lamp", w: 0.5, h: 3.4, d: 0.5, walkable: false, solid: true },
+  { id: "fuel_station", ic: "⛽", tr: "Benzin İst.", en: "Fuel Station", w: 4.4, h: 3.4, d: 4.4, walkable: false, solid: false, limitPerPlayer: 1 },
+  { id: "spawn_pad",    ic: "🅿️", tr: "Araç Pisti", en: "Vehicle Pad", w: 5.2, h: 0.36, d: 5.2, walkable: true, solid: false, limitPerPlayer: 1 }
 ];
 
 function createBuildPieceMesh(THREE, type, isMoon, ghost = false) {
@@ -604,6 +606,37 @@ function createBuildPieceMesh(THREE, type, isMoon, ghost = false) {
     addM(new THREE.BoxGeometry(0.56, 0.14, 0.56), mTrim, 0, 0.07, 0);
     const bulbM = ghost ? mBase : new THREE.MeshBasicMaterial({ color: 0xfff0b8 });
     addM(new THREE.SphereGeometry(0.24, 14, 10), bulbM, 0, 3.28, 0);
+  } else if (type === "fuel_station") {
+    const tankM = ghost ? mBase : new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.4, metalness: 0.35 });
+    const glowM = ghost ? mBase : new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+    const pvM = ghost ? mBase : new THREE.MeshStandardMaterial({ color: 0x1d3b78, roughness: 0.25, metalness: 0.7 });
+    addM(new THREE.BoxGeometry(4.4, 0.3, 4.4), mMetal, 0, 0.15, 0);
+    addM(new THREE.BoxGeometry(4.48, 0.08, 0.16), mTrim, 0, 0.26, 2.2);
+    addM(new THREE.BoxGeometry(4.48, 0.08, 0.16), mTrim, 0, 0.26, -2.2);
+    for (const sx of [-1.25, -0.35]) {
+      addM(new THREE.CylinderGeometry(0.42, 0.42, 2.3, 16), tankM, sx, 1.45, -1.05);
+      addM(new THREE.SphereGeometry(0.42, 14, 10), mBase, sx, 2.6, -1.05);
+      addM(new THREE.BoxGeometry(0.1, 1.2, 0.1), glowM, sx, 1.5, -0.62);
+    }
+    addM(new THREE.BoxGeometry(0.75, 1.55, 0.55), mBase, 1.2, 1.08, 0.85);
+    addM(new THREE.BoxGeometry(0.54, 0.36, 0.06), glowM, 1.2, 1.48, 1.13);
+    for (const sx of [-1.85, 1.85]) for (const sz of [-1.85, 1.85]) {
+      addM(new THREE.CylinderGeometry(0.08, 0.08, 3.0, 10), mMetal, sx, 1.7, sz);
+    }
+    addM(new THREE.BoxGeometry(4.4, 0.14, 4.4), pvM, 0, 3.25, 0);
+    addM(new THREE.SphereGeometry(0.16, 10, 8), glowM, 0, 3.48, 0);
+  } else if (type === "spawn_pad") {
+    const cyanM = ghost ? mBase : new THREE.MeshBasicMaterial({ color: 0x7fe3ff });
+    addM(new THREE.CylinderGeometry(2.75, 3.0, 0.34, 8), mMetal, 0, 0.17, 0);
+    addM(new THREE.CylinderGeometry(2.35, 2.35, 0.06, 8), mBase, 0, 0.35, 0);
+    addM(new THREE.TorusGeometry(2.2, 0.08, 8, 28), mTrim, 0, 0.37, 0, Math.PI / 2, 0, 0);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      addM(new THREE.CylinderGeometry(0.06, 0.09, 0.9, 8), mMetal, Math.cos(a) * 2.45, 0.65, Math.sin(a) * 2.45);
+      addM(new THREE.SphereGeometry(0.11, 10, 8), cyanM, Math.cos(a) * 2.45, 1.15, Math.sin(a) * 2.45);
+    }
+    addM(new THREE.BoxGeometry(0.65, 1.45, 0.45), mMetal, 2.35, 0.9, 0);
+    addM(new THREE.BoxGeometry(0.5, 0.34, 0.06), cyanM, 2.35, 1.32, 0.24);
   }
   return g;
 }
@@ -676,6 +709,7 @@ export function createSimulationEnhancements(ctx) {
     }
     ctx.card.classList.add("on");
     audio.playInspectChime();
+    if (ctx.onInspectVehicle && v.id) ctx.onInspectVehicle(v.id);
   }
 
   inspectBtn.onclick = e => {
@@ -882,6 +916,13 @@ export function createSimulationEnhancements(ctx) {
         }
       }
     }
+    if (!nearBase) {
+      for (const [, b] of BUILD.pieces) {
+        if (b.type === "fuel_station" && Math.hypot(b.x - ctx.P.x, b.z - ctx.P.z) < 6.5) {
+          nearBase = true; break;
+        }
+      }
+    }
     if (nearBase && !CARGO.carrying) {
       actions.push({
         id: "pickupBase",
@@ -890,7 +931,51 @@ export function createSimulationEnhancements(ctx) {
         fn: () => {
           CARGO.carrying = true;
           audio.playCanisterClink();
+          if (ctx.onPickupCanister) ctx.onPickupCanister();
           ctx.showFlash(t("⛽ Yakıt bidonunu aldın! Uzay aracının bagajına koyabilirsin.", "⛽ Picked up a fuel canister! Store it in the spacecraft trunk."));
+        }
+      });
+    }
+
+    let nearSpawnPad = null;
+    for (const [, b] of BUILD.pieces) {
+      if (b.type === "spawn_pad" && Math.hypot(b.x - ctx.P.x, b.z - ctx.P.z) < 6.5) {
+        nearSpawnPad = b; break;
+      }
+    }
+    if (nearSpawnPad) {
+      const nowMs = Date.now();
+      const cdLeft = Math.max(0, Math.ceil((BUILD.lastPadSpawn + 12000 - nowMs) / 1000));
+      actions.push({
+        id: "padRover",
+        cls: "trunk",
+        label: cdLeft > 0 ? t(`🚙 Rover Pist (${cdLeft}s)`, `🚙 Spawn Rover (${cdLeft}s)`) : t("🚙 Pistte Rover Çıkar (Y)", "🚙 Spawn Rover on Pad (Y)"),
+        fn: () => {
+          if (Date.now() < BUILD.lastPadSpawn + 12000) return;
+          BUILD.lastPadSpawn = Date.now();
+          if (mp && mp.isConnected && mp.isConnected()) {
+            const ok = mp.spawnVehicleAt("rover", nearSpawnPad.x, nearSpawnPad.z, nearSpawnPad.rot * (Math.PI / 2));
+            if (ok) { audio.playBuildSnap(); ctx.showFlash(t("🚙 Kişisel pistinde Rover spawn edildi!", "🚙 Rover spawned on your pad!")); }
+          } else if (ctx.onSoloPadSpawn) {
+            ctx.onSoloPadSpawn("rover", nearSpawnPad.x, nearSpawnPad.z);
+            audio.playBuildSnap();
+          }
+        }
+      });
+      actions.push({
+        id: "padHeli",
+        cls: "fuel",
+        label: cdLeft > 0 ? t(`🚀 Kâşif-1 Pist (${cdLeft}s)`, `🚀 Spawn Ship (${cdLeft}s)`) : t("🚀 Pistte Kâşif-1 Çıkar (U)", "🚀 Spawn Explorer-1 on Pad (U)"),
+        fn: () => {
+          if (Date.now() < BUILD.lastPadSpawn + 12000) return;
+          BUILD.lastPadSpawn = Date.now();
+          if (mp && mp.isConnected && mp.isConnected()) {
+            const ok = mp.spawnVehicleAt("heli", nearSpawnPad.x, nearSpawnPad.z, nearSpawnPad.rot * (Math.PI / 2));
+            if (ok) { audio.playBuildSnap(); ctx.showFlash(t("🚀 Kişisel pistinde Kâşif-1 spawn edildi!", "🚀 Explorer-1 spawned on your pad!")); }
+          } else if (ctx.onSoloPadSpawn) {
+            ctx.onSoloPadSpawn("heli", nearSpawnPad.x, nearSpawnPad.z);
+            audio.playBuildSnap();
+          }
         }
       });
     }
@@ -930,6 +1015,7 @@ export function createSimulationEnhancements(ctx) {
                   mp.patchSharedVehicle(h.id, { canisters: nextC });
                 }
                 ctx.showFlash(t(`📥 Bidon bagaja konuldu (${nextC}/2)`, `📥 Canister stored in trunk (${nextC}/2)`));
+                if (ctx.onStoreOrRefuelCanister) ctx.onStoreOrRefuelCanister();
               });
             }
           });
@@ -995,6 +1081,14 @@ export function createSimulationEnhancements(ctx) {
   }
 
   // --- 6. KALICI ONLINE 3B INSA (BUILD) SISTEMI ---
+  const myOwnerKey = (() => {
+    try {
+      let k = localStorage.getItem("lbl_owner_uid");
+      if (!k) { k = "u_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36); localStorage.setItem("lbl_owner_uid", k); }
+      return k;
+    } catch (e) { return "u_anon"; }
+  })();
+
   const BUILD = {
     on: false,
     deleteMode: false,
@@ -1007,8 +1101,17 @@ export function createSimulationEnhancements(ctx) {
     ghostPos: new ctx.THREE.Vector3(),
     ghostValid: true,
     deleteTargetId: null,
+    lastPadSpawn: 0,
     localKey: "lbl-builds-" + (ctx.isMoon ? "moon" : "mars")
   };
+
+  function countMyPiecesOfType(type) {
+    let n = 0;
+    for (const [, b] of BUILD.pieces) {
+      if (b.type === type && b.ownerKey === myOwnerKey) n++;
+    }
+    return n;
+  }
 
   const buildDock = document.createElement("div");
   buildDock.id = "buildDock";
@@ -1037,9 +1140,10 @@ export function createSimulationEnhancements(ctx) {
   const bdPlace = buildDock.querySelector("#bdPlace");
 
   function renderBuildGrid() {
-    bdGrid.innerHTML = BUILD_PIECES.map(p =>
-      `<button type="button" class="bd-item ${BUILD.selected === p.id && !BUILD.deleteMode ? "on" : ""}" data-piece="${p.id}"><span class="ic">${p.ic}</span><span>${t(p.tr, p.en)}</span></button>`
-    ).join("");
+    bdGrid.innerHTML = BUILD_PIECES.map(p => {
+      const lim = p.limitPerPlayer ? ` (${countMyPiecesOfType(p.id)}/${p.limitPerPlayer})` : "";
+      return `<button type="button" class="bd-item ${BUILD.selected === p.id && !BUILD.deleteMode ? "on" : ""}" data-piece="${p.id}"><span class="ic">${p.ic}</span><span>${t(p.tr, p.en)}${lim}</span></button>`;
+    }).join("");
     bdDel.classList.toggle("on", BUILD.deleteMode);
     bdPlace.textContent = BUILD.deleteMode ? t("🗑️ Seçiliyi Sil", "🗑️ Delete Target") : t("✅ Yerleştir", "✅ Place");
   }
@@ -1106,7 +1210,7 @@ export function createSimulationEnhancements(ctx) {
     try {
       const arr = {};
       for (const [id, b] of BUILD.pieces) {
-        arr[id] = { type: b.type, x: b.x, y: b.y, z: b.z, rot: b.rot, owner: b.owner, ts: b.ts };
+        arr[id] = { type: b.type, x: b.x, y: b.y, z: b.z, rot: b.rot, owner: b.owner, ownerKey: b.ownerKey || "", ts: b.ts };
       }
       localStorage.setItem(BUILD.localKey, JSON.stringify(arr));
     } catch (e) {}
@@ -1126,7 +1230,7 @@ export function createSimulationEnhancements(ctx) {
     ctx.scene.add(mesh);
     BUILD.pieces.set(id, {
       id, type: data.type, x: data.x, y: data.y, z: data.z,
-      rot: data.rot || 0, owner: data.owner || "", ts: data.ts || Date.now(),
+      rot: data.rot || 0, owner: data.owner || "", ownerKey: data.ownerKey || "", ts: data.ts || Date.now(),
       mesh, spec: getPieceSpec(data.type)
     });
   }
@@ -1189,6 +1293,14 @@ export function createSimulationEnhancements(ctx) {
       if (!BUILD.ghostValid) ctx.showFlash(t("NASA araçlarının üzerine inşa edilemez!", "Cannot build over NASA hardware!"));
       return;
     }
+    const spec = getPieceSpec(BUILD.selected);
+    if (spec.limitPerPlayer && countMyPiecesOfType(BUILD.selected) >= spec.limitPerPlayer) {
+      ctx.showFlash(t(
+        `Her oyuncunun yalnızca ${spec.limitPerPlayer} adet ${spec.tr} hakkı var! Yerini değiştirmek için eskisini sil (X).`,
+        `Limit ${spec.limitPerPlayer} ${spec.en} per player! Delete your existing one (X) to move it.`
+      ));
+      return;
+    }
     const id = "b_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
     const mp = ctx.getMP ? ctx.getMP() : null;
     const data = {
@@ -1198,11 +1310,14 @@ export function createSimulationEnhancements(ctx) {
       z: Math.round(BUILD.ghostPos.z * 100) / 100,
       rot: BUILD.rot,
       owner: ctx.getExplorerName ? ctx.getExplorerName() : "Kâşif",
+      ownerKey: myOwnerKey,
       ts: Date.now()
     };
     addOrUpdateBuildMesh(id, data);
     saveLocalBuildsCache();
     audio.playBuildSnap();
+    renderBuildGrid();
+    if (ctx.onBuildPiece) ctx.onBuildPiece(BUILD.selected);
     if (mp && typeof mp.saveBuild === "function") mp.saveBuild(id, data);
   }
 
@@ -1226,6 +1341,7 @@ export function createSimulationEnhancements(ctx) {
     }
     removeBuildMesh(id);
     saveLocalBuildsCache();
+    renderBuildGrid();
     audio.playBuildDelete();
     const mp = ctx.getMP ? ctx.getMP() : null;
     if (mp && typeof mp.deleteBuild === "function") mp.deleteBuild(id);
@@ -1316,6 +1432,12 @@ export function createSimulationEnhancements(ctx) {
     if (e.code === "KeyF" && activeCargoActions.refuelCan) {
       e.preventDefault(); activeCargoActions.refuelCan(); return;
     }
+    if (e.code === "KeyY" && activeCargoActions.padRover) {
+      e.preventDefault(); activeCargoActions.padRover(); return;
+    }
+    if (e.code === "KeyU" && activeCargoActions.padHeli) {
+      e.preventDefault(); activeCargoActions.padHeli(); return;
+    }
     if (e.code === "KeyE") {
       if (activeCargoActions.putCan) { e.preventDefault(); activeCargoActions.putCan(); return; }
       if (activeCargoActions.takeCan) { e.preventDefault(); activeCargoActions.takeCan(); return; }
@@ -1388,7 +1510,7 @@ export function createSimulationEnhancements(ctx) {
     }
     CAM.prevYaw = P.yaw;
 
-    if (HELI.on || isPass) return;
+    if (HELI.on || isPass || (ctx.isLaunching && ctx.isLaunching())) return;
 
     if (RIDE.on || CAM.mode === "fp") {
       CAM.bodyYaw = P.yaw;
@@ -1545,6 +1667,7 @@ export function createSimulationEnhancements(ctx) {
           mp.patchSharedVehicle(ra.target.id, { batt: ra.endBatt });
         }
         ctx.showFlash(t(`⛽ Yakıt dolduruldu! (${Math.round(ra.endBatt * 100)}%)`, `⛽ Refueled! (${Math.round(ra.endBatt * 100)}%)`));
+        if (ctx.onStoreOrRefuelCanister) ctx.onStoreOrRefuelCanister();
       }
     }
 
@@ -1608,6 +1731,13 @@ export function createSimulationEnhancements(ctx) {
       if (cans !== undefined) CARGO.localCanisters = Math.max(0, Math.min(2, cans));
     },
     applyRemoteBuilds,
+    getPersonalFuelStations: () => {
+      const out = [];
+      for (const [, b] of BUILD.pieces) {
+        if (b.type === "fuel_station") out.push({ x: b.x, z: b.z, padX: b.x, padZ: b.z, name: (b.owner || "Kâşif") + " · Benzin İstasyonu", personal: true });
+      }
+      return out;
+    },
     getBuildSurfaceY,
     resolveBuildCollisions,
     updateCamera,

@@ -9,6 +9,7 @@ import { attachTrunkToHeli, animateHeliTrunk, buildFuelCanister } from "lbl-sys"
 
 const FIREBASE_SDK_VER = "10.14.1";
 const MAX_PASSENGERS = 2;
+const IDLE_VEH_TTL_MS = 30 * 60 * 1000; // Kullanilmayan araclar 30 dk sonra otomatik silinir
 let _fbModulesPromise = null;
 
 async function loadFirebaseModules() {
@@ -334,6 +335,7 @@ export function createMultiplayer(ctx) {
       moving: false,
       heliAir: false,
       spawnPad: !!isPad,
+      lastUsedTs: Date.now(),
       ts: Date.now()
     };
     fb.dbMod.set(fb.dbMod.ref(fb.db, `${getBasePath()}/vehicles/${vid}`), payload).catch(() => {});
@@ -352,7 +354,7 @@ export function createMultiplayer(ctx) {
     if (connected && fb) {
       const dRef = fb.dbMod.ref(fb.db, `${getBasePath()}/vehicles/${vid}/driverId`);
       fb.dbMod.onDisconnect(dRef).set("").catch(() => {});
-      patchSharedVehicle(vid, { driverId: myId });
+      patchSharedVehicle(vid, { driverId: myId, spawnPad: false, lastUsedTs: Date.now() });
     }
     return v;
   }
@@ -388,7 +390,7 @@ export function createMultiplayer(ctx) {
     if (connected && fb) {
       const dRef = fb.dbMod.ref(fb.db, `${getBasePath()}/vehicles/${vid}/driverId`);
       fb.dbMod.onDisconnect(dRef).cancel().catch(() => {});
-      patchSharedVehicle(vid, { ...(finalState || {}), driverId: "", moving: false, heliAir: false });
+      patchSharedVehicle(vid, { ...(finalState || {}), driverId: "", moving: false, heliAir: false, spawnPad: false, lastUsedTs: Date.now() });
     }
   }
 
@@ -402,6 +404,13 @@ export function createMultiplayer(ctx) {
     for (const uid of remotes.keys()) if (uid < minUid) minUid = uid;
     if (minUid !== myId) return;
 
+    for (const v of sharedVehs.values()) {
+      if (v.driverId) continue;
+      const idleAge = now - (v.lastUsedTs || v.ts || now);
+      if (!v.spawnPad && idleAge >= IDLE_VEH_TTL_MS) {
+        fb.dbMod.remove(fb.dbMod.ref(fb.db, `${getBasePath()}/vehicles/${v.id}`)).catch(() => {});
+      }
+    }
     const onlineCount = remotes.size + 1;
     const maxPerType = Math.max(4, onlineCount + 2);
 
@@ -477,6 +486,10 @@ export function createMultiplayer(ctx) {
     const isRide = !!rec.target.ride && !isHeli;
     if (!isHeli && !isRide) {
       flash(t("Bu oyuncu şu an bir araçta değil.", "This player is not in a vehicle."));
+      return false;
+    }
+    if (ctx.canPlayerBoard && !ctx.canPlayerBoard()) {
+      flash(t("Havadayken veya fırtınada araca binemezsin!", "Cannot board mid-air or during a storm!"));
       return false;
     }
     if (typeof ctx.onBeforeBoardPassenger === "function") {
@@ -685,9 +698,25 @@ export function createMultiplayer(ctx) {
 
   function tryBoardNearestShared() {
     if (!nearSharedVeh || !ctx.onBoardSharedVehicle) return false;
+    if (ctx.canPlayerBoard && !ctx.canPlayerBoard()) {
+      flash(t("Havadayken veya fırtınada araca binemezsin!", "Cannot board a vehicle mid-air or during a storm!"));
+      return false;
+    }
     const v = claimSharedVehicle(nearSharedVeh.id);
     if (!v) return false;
     ctx.onBoardSharedVehicle(v);
+    return true;
+  }
+
+  function spawnVehicleAt(type, x, z, yaw = 0) {
+    if (!connected || !fb) return false;
+    for (const v of sharedVehs.values()) {
+      if (!v.driverId && Math.hypot(v.x - x, v.z - z) < 4.2) {
+        flash(t("Pistte zaten bir araç duruyor! Önce onu çek.", "A vehicle is already parked on this pad!"));
+        return false;
+      }
+    }
+    createSharedVehicleRecord(type, x, z, yaw, false, "");
     return true;
   }
 
@@ -907,6 +936,8 @@ export function createMultiplayer(ctx) {
       const seen = new Set();
       for (const [vid, vd] of Object.entries(val)) {
         if (!vd || !vd.type) continue;
+        const _age = Date.now() - (vd.lastUsedTs || vd.ts || Date.now());
+        if (!vd.driverId && !vd.spawnPad && _age >= IDLE_VEH_TTL_MS) continue;
         seen.add(vid);
         let rec = sharedVehs.get(vid);
         if (!rec) {
@@ -922,6 +953,8 @@ export function createMultiplayer(ctx) {
             driverId: vd.driverId || "",
             moving: !!vd.moving,
             heliAir: !!vd.heliAir,
+            spawnPad: !!vd.spawnPad,
+            lastUsedTs: vd.lastUsedTs || vd.ts || Date.now(),
             ts: vd.ts || Date.now(),
             target: { ...vd }
           };
@@ -934,6 +967,8 @@ export function createMultiplayer(ctx) {
           rec.driverId = vd.driverId || "";
           rec.moving = !!vd.moving;
           rec.heliAir = !!vd.heliAir;
+          rec.spawnPad = !!vd.spawnPad;
+          rec.lastUsedTs = vd.lastUsedTs || vd.ts || rec.lastUsedTs;
           rec.ts = vd.ts || rec.ts;
         }
       }
@@ -1152,6 +1187,8 @@ export function createMultiplayer(ctx) {
     releaseSharedVehicle,
     patchSharedVehicle,
     tryBoardNearestShared,
+    spawnVehicleAt,
+    getRoomId: () => roomId,
     resolveSharedVehicleCollisions,
     saveBuild,
     deleteBuild,
