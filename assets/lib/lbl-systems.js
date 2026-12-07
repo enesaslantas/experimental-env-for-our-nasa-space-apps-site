@@ -162,7 +162,77 @@ function injectSystemStyles(isMoon) {
     .bd-item span.ic{font-size:18px;line-height:1}
     .bd-item.on{border-color:#ffd166;background:rgba(255,209,102,.22);color:#fff}
     .bd-hint{font-size:11px;opacity:.75}
-    body.mob-hud-on #buildDock{bottom:164px;width:min(440px,92vw);padding:8px 10px}
+    body.mob-hud-on #buildDock{bottom:168px;width:min(440px,92vw);padding:8px 10px}
+    body.mob-hud-on #sysToolsBar{display:none !important}
+    body.mob-hud-on #vehInspectBtn{top:auto;bottom:162px;padding:7px 14px;font-size:12px}
+    body.mob-hud-on #cargoActions{top:auto;bottom:198px}
+    body.mob-hud-on #cargoCarryBadge{top:94px;left:8px;font-size:10.5px;padding:4px 8px}
+
+    /* 6. Canli Mini Radar + Tam Ekran Gezegen Haritasi (M) */
+    #miniMapWrap{
+      position:fixed;right:16px;top:62px;z-index:25;display:none;
+      flex-direction:column;align-items:center;gap:4px;cursor:pointer;
+      background:rgba(6,10,22,.84);border:1.5px solid ${border};border-radius:14px;
+      padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.5);user-select:none;
+      touch-action:manipulation;transition:border-color .15s,transform .12s;
+    }
+    #miniMapWrap:hover{border-color:${accent};transform:scale(1.02)}
+    #miniMapCanvas{width:146px;height:146px;border-radius:10px;display:block;background:#050814}
+    #miniMapMeta{
+      width:146px;display:flex;justify-content:space-between;align-items:center;
+      font:700 10.5px/1.2 ui-monospace,Consolas,monospace;color:#cfe4ff;padding:0 2px;
+    }
+    #miniMapReg{
+      max-width:146px;font:700 10.5px/1.2 "Segoe UI",system-ui,sans-serif;color:#ffd166;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;
+    }
+    #wpBar{
+      position:fixed;left:50%;top:54px;transform:translateX(-50%);z-index:24;display:none;
+      padding:4px 12px;border-radius:999px;background:rgba(8,14,28,.85);
+      border:1px solid #ffd166;color:#ffe699;font:700 11.5px/1.2 "Segoe UI",system-ui,sans-serif;
+      white-space:nowrap;cursor:pointer;
+    }
+    body.mob-hud-on #miniMapWrap{display:none !important}
+    body.mob-hud-on #wpBar{top:94px;font-size:10.5px;padding:3px 9px}
+
+    #fullMapModal{
+      position:fixed;inset:0;z-index:68;display:none;align-items:center;justify-content:center;
+      background:rgba(4,7,16,.84);backdrop-filter:blur(6px);padding:12px;
+      font-family:"Segoe UI",system-ui,sans-serif;color:#eef4ff;
+    }
+    #fullMapModal.on{display:flex}
+    .fm-box{
+      width:min(820px,96vw);max-height:90vh;overflow:auto;background:#0b1124;
+      border:1.5px solid ${accent};border-radius:18px;padding:14px 16px;
+      box-shadow:0 20px 60px rgba(0,0,0,.78);display:flex;flex-direction:column;gap:10px;
+    }
+    .fm-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .fm-head h2{margin:0;font-size:17px;color:#ffd166}
+    .fm-close{
+      width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.25);
+      background:rgba(255,255,255,.08);color:#fff;font:700 15px/1 sans-serif;cursor:pointer;
+    }
+    .fm-close:hover{background:#ef476f}
+    .fm-body{display:grid;grid-template-columns:1fr 245px;gap:12px;align-items:start}
+    @media(max-width:720px){.fm-body{grid-template-columns:1fr}}
+    #fullMapCanvas{
+      width:100%;aspect-ratio:1/1;max-height:64vh;border-radius:12px;
+      border:1px solid rgba(150,190,255,.32);background:#050814;cursor:crosshair;display:block;
+    }
+    .fm-side{display:flex;flex-direction:column;gap:10px;font-size:12px;max-height:64vh;overflow:auto}
+    .fm-sec{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:8px 10px}
+    .fm-sec h4{margin:0 0 6px;font-size:12px;color:#7fe3ff;text-transform:uppercase;letter-spacing:.5px}
+    .fm-list{display:flex;flex-direction:column;gap:4px}
+    .fm-item{
+      display:flex;justify-content:space-between;align-items:center;gap:6px;
+      padding:5px 7px;border-radius:8px;background:rgba(255,255,255,.05);
+      border:1px solid transparent;color:#eef4ff;cursor:pointer;font:600 11.5px/1.2 inherit;text-align:left;
+    }
+    .fm-item:hover{border-color:${accent};background:rgba(127,176,255,.15)}
+    .fm-item small{opacity:.75;font-variant-numeric:tabular-nums}
+    .fm-leg{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;opacity:.88}
+    .fm-leg span{display:inline-flex;align-items:center;gap:4px}
+    .fm-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
   `;
   document.head.appendChild(st);
 }
@@ -721,10 +791,12 @@ export function createSimulationEnhancements(ctx) {
   const toolsBar = document.createElement("div");
   toolsBar.id = "sysToolsBar";
   toolsBar.innerHTML = `
+    <button type="button" class="sys-pill" id="btnMapToggle">🗺️ Harita (M)</button>
     <button type="button" class="sys-pill" id="btnCamToggle">👁️ 1. Şahıs (C)</button>
     <button type="button" class="sys-pill" id="btnBuildToggle">🏗️ İnşa Et (B)</button>
   `;
   document.body.appendChild(toolsBar);
+  const btnMapToggle = toolsBar.querySelector("#btnMapToggle");
   const btnCamToggle = toolsBar.querySelector("#btnCamToggle");
   const btnBuildToggle = toolsBar.querySelector("#btnBuildToggle");
 
@@ -1051,7 +1123,7 @@ export function createSimulationEnhancements(ctx) {
               t: 0,
               dur: 2.0,
               startBatt: h.getBatt(),
-              endBatt: Math.min(1, h.getBatt() + 0.55),
+              endBatt: Math.min(1, h.getBatt() + 0.75),
               glugT: 0
             };
             refuelLbl.textContent = t("⛽ Bidonla Yakıt Dolduruluyor…", "⛽ Refueling from Canister…");
@@ -1406,8 +1478,15 @@ export function createSimulationEnhancements(ctx) {
     if (ctx.getIntroOpen && ctx.getIntroOpen()) return;
 
     if (e.code === "Escape") {
+      if (fullMapOpen) { toggleMap(false); return; }
       if (ctx.card.classList.contains("on")) { closeCard(); return; }
       if (BUILD.on) { toggleBuildMode(false); return; }
+    }
+    if (e.code === "KeyM") {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      toggleMap();
+      return;
     }
     if ((e.code === "KeyC" || e.code === "KeyV") && !ctx.HELI.on) {
       e.preventDefault();
@@ -1456,8 +1535,293 @@ export function createSimulationEnhancements(ctx) {
     }
   });
 
+
+  // --- 7. CANLI RADAR + TAM EKRAN INTERAKTIF GEZEGEN HARITASI (M) ---
+  const MAP_RANGE = 560;
+  const MINI_RANGE = 240;
+  let fullMapOpen = false;
+  let waypoint = null;
+  let lastRegionId = "";
+  let mapDrawT = 0;
+
+  const miniWrap = document.createElement("div");
+  miniWrap.id = "miniMapWrap";
+  miniWrap.title = "Haritayı büyüt (M)";
+  miniWrap.innerHTML = `
+    <canvas id="miniMapCanvas" width="180" height="180"></canvas>
+    <div id="miniMapReg">🌕 Apollo Ovası</div>
+    <div id="miniMapMeta"><span id="mmCoord">0, 0</span><span id="mmOnline">🟢 1</span></div>
+  `;
+  document.body.appendChild(miniWrap);
+  const miniCv = miniWrap.querySelector("#miniMapCanvas");
+  const miniCtx = miniCv.getContext("2d");
+  const miniRegEl = miniWrap.querySelector("#miniMapReg");
+  const mmCoordEl = miniWrap.querySelector("#mmCoord");
+  const mmOnlineEl = miniWrap.querySelector("#mmOnline");
+
+  const wpBar = document.createElement("div");
+  wpBar.id = "wpBar";
+  wpBar.title = "Hedefi temizlemek için tıkla";
+  wpBar.onclick = () => { waypoint = null; wpBar.style.display = "none"; };
+  document.body.appendChild(wpBar);
+
+  const fullMapModal = document.createElement("div");
+  fullMapModal.id = "fullMapModal";
+  fullMapModal.innerHTML = `
+    <div class="fm-box">
+      <div class="fm-head">
+        <h2 id="fmTitle">🗺️ Gezegen Haritası & Canlı Konumlar</h2>
+        <button type="button" class="fm-close" id="fmClose">✕</button>
+      </div>
+      <div class="fm-body">
+        <canvas id="fullMapCanvas" width="540" height="540"></canvas>
+        <div class="fm-side">
+          <div class="fm-sec">
+            <h4 id="fmRegH">📍 Gezegen Bölgeleri</h4>
+            <div class="fm-list" id="fmRegions"></div>
+          </div>
+          <div class="fm-sec">
+            <h4 id="fmPlH">👥 Çevrimiçi Oyuncular</h4>
+            <div class="fm-list" id="fmPlayers"></div>
+          </div>
+          <div class="fm-sec">
+            <div class="fm-leg">
+              <span><i class="fm-dot" style="background:#38bdf8"></i> ${t("Sen", "You")}</span>
+              <span><i class="fm-dot" style="background:#4ade80"></i> ${t("Oyuncular", "Players")}</span>
+              <span><i class="fm-dot" style="background:#ffd166"></i> ${t("NASA Araçları", "NASA Heroes")}</span>
+              <span><i class="fm-dot" style="background:#f97316"></i> ${t("Yakıt Üssü", "Fuel Base")}</span>
+              <span><i class="fm-dot" style="background:#e879f9"></i> ${t("Ortak Araç", "Shared Veh")}</span>
+              <span><i class="fm-dot" style="background:#ef4444"></i> ${t("Yörünge Roketi", "Orbital Rocket")}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(fullMapModal);
+  const fullCv = fullMapModal.querySelector("#fullMapCanvas");
+  const fullCtx = fullCv.getContext("2d");
+  const fmRegionsEl = fullMapModal.querySelector("#fmRegions");
+  const fmPlayersEl = fullMapModal.querySelector("#fmPlayers");
+
+  [miniWrap, wpBar, fullMapModal].forEach(el => {
+    ["pointerdown", "mousedown", "touchstart"].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
+  });
+
+  function getZones() {
+    return (ctx.getZones ? ctx.getZones() : null) || [];
+  }
+
+  function detectCurrentZone(x, z) {
+    const zones = getZones();
+    let best = zones[0] || null;
+    for (const zn of zones) {
+      if (zn.r && Math.hypot(x - zn.x, z - zn.z) <= zn.r) {
+        best = zn;
+        if (zn.id !== "apollo" && zn.id !== "kumul") break;
+      }
+    }
+    return best;
+  }
+
+  function setWaypoint(x, z, label) {
+    waypoint = { x, z, label };
+    ctx.showFlash(t(`🎯 Harita hedefi: ${label}`, `🎯 Waypoint set: ${label}`));
+    if (fullMapOpen) drawMapCanvas(fullCtx, fullCv.width, fullCv.height, MAP_RANGE, 0, 0, true);
+  }
+
+  function populateFullMapLists() {
+    const px = ctx.HELI.on ? ctx.HELI.x : ctx.P.x;
+    const pz = ctx.HELI.on ? ctx.HELI.z : ctx.P.z;
+    const zones = getZones();
+    fmRegionsEl.innerHTML = zones.map(zn => {
+      const d = Math.round(Math.hypot(zn.x - px, zn.z - pz));
+      const nm = ctx.getLang() === "en" ? zn.en : zn.tr;
+      return `<button type="button" class="fm-item" data-wx="${zn.x}" data-wz="${zn.z}" data-wl="${nm}"><span>${zn.em || "📍"} ${nm}</span><small>${d} m</small></button>`;
+    }).join("");
+
+    const mp = ctx.getMP ? ctx.getMP() : null;
+    const rem = mp && mp.getRemotePlayersSnapshot ? mp.getRemotePlayersSnapshot() : [];
+    const myName = ctx.getExplorerName ? ctx.getExplorerName() : t("Sen", "You");
+    let ph = `<button type="button" class="fm-item" style="cursor:default"><span>🔵 ${myName} (${t("Sen", "You")})</span><small>${Math.round(px)}, ${Math.round(pz)}</small></button>`;
+    for (const rp of rem) {
+      const d = Math.round(Math.hypot(rp.x - px, rp.z - pz));
+      const ic = rp.heli ? "🚁" : rp.ride ? "🚙" : rp.passenger ? "💺" : "🟢";
+      ph += `<button type="button" class="fm-item" data-wx="${rp.x}" data-wz="${rp.z}" data-wl="${rp.name}"><span>${ic} ${rp.name}</span><small>${d} m</small></button>`;
+    }
+    fmPlayersEl.innerHTML = ph;
+  }
+
+  fullMapModal.addEventListener("click", e => {
+    const it = e.target.closest("[data-wx]");
+    if (it) { setWaypoint(Number(it.dataset.wx), Number(it.dataset.wz), it.dataset.wl); return; }
+    if (e.target === fullMapModal) toggleMap(false);
+  });
+
+  fullCv.addEventListener("click", e => {
+    const rect = fullCv.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const nz = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    const wx = Math.round(nx * MAP_RANGE);
+    const wz = Math.round(nz * MAP_RANGE);
+    setWaypoint(wx, wz, `(${wx}, ${wz})`);
+  });
+
+  function toggleMap(force = null) {
+    fullMapOpen = force !== null ? !!force : !fullMapOpen;
+    fullMapModal.classList.toggle("on", fullMapOpen);
+    btnMapToggle.classList.toggle("on", fullMapOpen);
+    if (fullMapOpen) {
+      populateFullMapLists();
+      drawMapCanvas(fullCtx, fullCv.width, fullCv.height, MAP_RANGE, 0, 0, true);
+    }
+    return fullMapOpen;
+  }
+
+  miniWrap.onclick = () => toggleMap(true);
+  btnMapToggle.onclick = () => toggleMap();
+  fullMapModal.querySelector("#fmClose").onclick = () => toggleMap(false);
+
+  function drawMapCanvas(c, W, H, range, centerX, centerZ, isFull) {
+    c.fillStyle = ctx.isMoon ? "#070b17" : "#1c0b07";
+    c.fillRect(0, 0, W, H);
+
+    const toPx = (wx, wz) => [
+      W * 0.5 + ((wx - centerX) / range) * (W * 0.46),
+      H * 0.5 + ((wz - centerZ) / range) * (H * 0.46)
+    ];
+
+    c.strokeStyle = ctx.isMoon ? "rgba(130,170,255,0.11)" : "rgba(255,155,105,0.12)";
+    c.lineWidth = 1;
+    const step = isFull ? 100 : 80;
+    const startX = Math.floor((centerX - range) / step) * step;
+    const startZ = Math.floor((centerZ - range) / step) * step;
+    for (let gx = startX; gx <= centerX + range; gx += step) {
+      const [x] = toPx(gx, centerZ);
+      c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke();
+    }
+    for (let gz = startZ; gz <= centerZ + range; gz += step) {
+      const [, y] = toPx(centerX, gz);
+      c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+    }
+
+    for (const zn of getZones()) {
+      const [zx, zy] = toPx(zn.x, zn.z);
+      const radPx = ((zn.r || 70) / range) * (W * 0.46);
+      c.fillStyle = zn.fill || "rgba(127,176,255,0.12)";
+      c.strokeStyle = zn.stroke || "rgba(127,176,255,0.45)";
+      c.lineWidth = isFull ? 1.5 : 1;
+      c.beginPath(); c.arc(zx, zy, Math.max(8, radPx), 0, Math.PI * 2); c.fill(); c.stroke();
+      if (isFull || radPx > 14) {
+        c.fillStyle = "rgba(255,245,215,0.88)";
+        c.font = isFull ? "700 11px system-ui,sans-serif" : "700 9px system-ui,sans-serif";
+        c.textAlign = "center";
+        const nm = ctx.getLang() === "en" ? zn.en : zn.tr;
+        c.fillText((zn.em ? zn.em + " " : "") + nm, zx, zy - (isFull ? 4 : 2));
+      }
+    }
+
+    if (ctx.BASES) {
+      for (const b of ctx.BASES) {
+        const [bx, by] = toPx(b.padX, b.padZ);
+        c.fillStyle = "#f97316";
+        c.fillRect(bx - 4, by - 4, 8, 8);
+      }
+    }
+    for (const [, b] of BUILD.pieces) {
+      if (b.type === "fuel_station" || b.type === "spawn_pad") {
+        const [bx, by] = toPx(b.x, b.z);
+        c.fillStyle = b.type === "fuel_station" ? "#fb923c" : "#22d3ee";
+        c.beginPath(); c.arc(bx, by, isFull ? 5 : 3.5, 0, Math.PI * 2); c.fill();
+      }
+    }
+
+    const mp = ctx.getMP ? ctx.getMP() : null;
+    if (mp && mp.getSharedVehiclesSnapshot) {
+      for (const sv of mp.getSharedVehiclesSnapshot()) {
+        const [vx, vy] = toPx(sv.x, sv.z);
+        c.fillStyle = "#e879f9";
+        c.beginPath(); c.arc(vx, vy, isFull ? 4.5 : 3, 0, Math.PI * 2); c.fill();
+      }
+    }
+
+    for (const v of ctx.VEH) {
+      const [vx, vy] = toPx(v.x, v.z);
+      c.fillStyle = v.seen ? "#ffd166" : "rgba(255,209,102,0.4)";
+      c.strokeStyle = "#ffd166";
+      c.lineWidth = 1.2;
+      c.beginPath(); c.arc(vx, vy, isFull ? 4.5 : 3, 0, Math.PI * 2);
+      if (v.seen) c.fill(); else c.stroke();
+      if (isFull) {
+        c.fillStyle = "rgba(255,235,175,0.85)";
+        c.font = "600 10px system-ui,sans-serif";
+        c.textAlign = "left";
+        c.fillText(v.n, vx + 6, vy + 3);
+      }
+    }
+
+    const rPos = ctx.getRocketPos ? ctx.getRocketPos() : null;
+    if (rPos) {
+      const [rx, ry] = toPx(rPos.x, rPos.z);
+      c.fillStyle = "#ef4444";
+      c.beginPath(); c.arc(rx, ry, isFull ? 6.5 : 4.5, 0, Math.PI * 2); c.fill();
+      if (isFull) {
+        c.fillStyle = "#ff99a8";
+        c.font = "700 10.5px system-ui,sans-serif";
+        c.textAlign = "left";
+        c.fillText("🚀 Roket", rx + 8, ry + 3);
+      }
+    }
+
+    if (waypoint) {
+      const [wx, wy] = toPx(waypoint.x, waypoint.z);
+      c.strokeStyle = "#ffd166";
+      c.lineWidth = 2;
+      c.beginPath(); c.arc(wx, wy, isFull ? 9 : 6, 0, Math.PI * 2); c.stroke();
+      const [px0, py0] = toPx(ctx.HELI.on ? ctx.HELI.x : ctx.P.x, ctx.HELI.on ? ctx.HELI.z : ctx.P.z);
+      c.setLineDash([4, 4]);
+      c.beginPath(); c.moveTo(px0, py0); c.lineTo(wx, wy); c.stroke();
+      c.setLineDash([]);
+    }
+
+    const rem = mp && mp.getRemotePlayersSnapshot ? mp.getRemotePlayersSnapshot() : [];
+    for (const rp of rem) {
+      const [rx, ry] = toPx(rp.x, rp.z);
+      c.fillStyle = "#4ade80";
+      c.beginPath(); c.arc(rx, ry, isFull ? 5.5 : 4, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = "#052e16"; c.lineWidth = 1.5; c.stroke();
+      c.fillStyle = "#bbf7d0";
+      c.font = isFull ? "700 11px system-ui,sans-serif" : "700 9px system-ui,sans-serif";
+      c.textAlign = "center";
+      c.fillText(rp.name, rx, ry - 7);
+    }
+
+    const px = ctx.HELI.on ? ctx.HELI.x : ctx.P.x;
+    const pz = ctx.HELI.on ? ctx.HELI.z : ctx.P.z;
+    const pyaw = ctx.HELI.on ? ctx.HELI.yaw : ctx.P.yaw;
+    const [mx, my] = toPx(px, pz);
+    const dirAng = Math.atan2(-Math.cos(pyaw), -Math.sin(pyaw));
+    c.save();
+    c.translate(mx, my);
+    c.rotate(dirAng);
+    c.fillStyle = "rgba(56,189,248,0.22)";
+    c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, isFull ? 28 : 20, -0.45, 0.45); c.closePath(); c.fill();
+    c.fillStyle = "#38bdf8";
+    c.strokeStyle = "#ffffff";
+    c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(8, 0); c.lineTo(-6, -5); c.lineTo(-3, 0); c.lineTo(-6, 5); c.closePath();
+    c.fill(); c.stroke();
+    c.restore();
+
+    c.fillStyle = "rgba(255,255,255,0.6)";
+    c.font = "800 10px monospace";
+    c.textAlign = "center";
+    c.fillText("N", W * 0.5, 12);
+  }
+
   function refreshTexts() {
     const isFP = CAM.mode === "fp";
+    btnMapToggle.textContent = t("🗺️ Harita (M)", "🗺️ Map (M)");
     btnCamToggle.textContent = isFP ? t("🎥 3. Şahıs (C)", "🎥 3rd Person (C)") : t("👁️ 1. Şahıs (C)", "👁️ 1st Person (C)");
     btnCamToggle.classList.toggle("on", isFP);
     btnBuildToggle.textContent = BUILD.on ? t("🏗️ İnşayı Kapat (B)", "🏗️ Exit Build (B)") : t("🏗️ İnşa Et (B)", "🏗️ Build (B)");
@@ -1673,6 +2037,45 @@ export function createSimulationEnhancements(ctx) {
 
     updateCargoUI();
 
+    miniWrap.style.display = ctx.getStarted() ? "flex" : "none";
+    if (ctx.getStarted()) {
+      mapDrawT += dt;
+      if (mapDrawT >= 0.14) {
+        mapDrawT = 0;
+        const px = ctx.HELI.on ? ctx.HELI.x : ctx.P.x;
+        const pz = ctx.HELI.on ? ctx.HELI.z : ctx.P.z;
+        const curZ = detectCurrentZone(px, pz);
+        if (curZ) {
+          const zName = (curZ.em ? curZ.em + " " : "") + (ctx.getLang() === "en" ? curZ.en : curZ.tr);
+          miniRegEl.textContent = zName;
+          if (lastRegionId && lastRegionId !== curZ.id && ctx.onRegionChange) ctx.onRegionChange(curZ);
+          lastRegionId = curZ.id;
+        }
+        mmCoordEl.textContent = `${Math.round(px)}, ${Math.round(pz)}`;
+        const mp = ctx.getMP ? ctx.getMP() : null;
+        const remN = mp && mp.getRemotePlayersSnapshot ? mp.getRemotePlayersSnapshot().length : 0;
+        mmOnlineEl.textContent = `🟢 ${remN + 1}`;
+        drawMapCanvas(miniCtx, miniCv.width, miniCv.height, MINI_RANGE, px, pz, false);
+        if (fullMapOpen) {
+          populateFullMapLists();
+          drawMapCanvas(fullCtx, fullCv.width, fullCv.height, MAP_RANGE, 0, 0, true);
+        }
+        if (waypoint) {
+          const wd = Math.round(Math.hypot(waypoint.x - px, waypoint.z - pz));
+          if (wd < 10) {
+            waypoint = null;
+            wpBar.style.display = "none";
+            ctx.showFlash(t("🎯 Hedefe ulaştın!", "🎯 Reached waypoint!"));
+          } else {
+            wpBar.style.display = "block";
+            wpBar.textContent = `🎯 ${waypoint.label} · ${wd} m ✕`;
+          }
+        } else {
+          wpBar.style.display = "none";
+        }
+      }
+    }
+
     if (BUILD.on) {
       if (BUILD.deleteMode) {
         BUILD.deleteTargetId = findDeleteTarget();
@@ -1722,6 +2125,8 @@ export function createSimulationEnhancements(ctx) {
     toggleCamMode,
     getCamMode: () => CAM.mode,
     isFP: () => CAM.mode === "fp",
+    toggleMap,
+    isMapOpen: () => fullMapOpen,
     toggleBuildMode,
     isBuildMode: () => BUILD.on,
     isCarryingCan: () => CARGO.carrying,

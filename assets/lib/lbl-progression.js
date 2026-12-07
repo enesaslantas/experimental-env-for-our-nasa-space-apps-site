@@ -68,7 +68,8 @@ function injectProgStyles(isMoon) {
     }
     #progPill .xp-mini{width:68px;height:6px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}
     #progPill .xp-mini i{display:block;height:100%;background:linear-gradient(90deg,#4ade80,#7fe3ff);width:0%}
-    body.mob-hud-on #progPill{top:6px;padding:4px 10px;font-size:11px;gap:6px}
+    body.mob-hud-on #progPill{top:58px;left:auto;right:10px;transform:none;padding:4px 9px;font-size:10.5px;gap:5px}
+    @media (orientation:portrait) and (max-width:600px){body.mob-hud-on #progPill{top:60px;right:8px}}
     body.mob-hud-on #progPill .xp-mini{width:42px}
 
     #progModal,#launchModal,#deathModal{
@@ -129,7 +130,7 @@ function injectProgStyles(isMoon) {
       background:linear-gradient(135deg,#e76f51,#d62828);color:#fff;cursor:pointer;
       box-shadow:0 8px 26px rgba(231,111,81,.55);white-space:nowrap;touch-action:manipulation;
     }
-    body.mob-hud-on #rocketInteractBtn{bottom:auto;top:240px;font-size:13px;padding:8px 16px}
+    body.mob-hud-on #rocketInteractBtn{top:auto;bottom:244px;font-size:12.5px;padding:8px 15px}
 
     .lc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
     @media(max-width:560px){.lc-grid{grid-template-columns:1fr}}
@@ -923,6 +924,7 @@ export function createProgressionSystem(ctx) {
 
   return {
     isLaunching: () => !!launchSeq,
+    getRocketPos: () => rocketPos ? { ...rocketPos } : null,
     isModalOpen: () => progModal.classList.contains("on") || launchModal.classList.contains("on") || deathModal.classList.contains("on"),
     openPanel: () => { renderProgModal(); progModal.classList.add("on"); },
     refreshTexts: () => updatePill(),

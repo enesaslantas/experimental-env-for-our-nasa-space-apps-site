@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
+<script src="../firebase-config.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ay'da Yürüyüş – Geride Kalanlar Ligi</title>
 <style>
@@ -54,7 +55,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;cursor:grab;touch-action
 #ageMsg.on{display:block}
 #rideBtn{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);display:none;padding:13px 34px;font-size:19px;font-weight:700;letter-spacing:1px;border:2px solid #d7e6ff;border-radius:30px;background:#2f5fd8;color:#fff;cursor:pointer;box-shadow:0 6px 24px rgba(30,70,200,.5);z-index:7;user-select:none}
 #rideBtn:hover{background:#3f7bff}
-#flash{position:fixed;top:46%;left:50%;transform:translate(-50%,-50%);font-size:clamp(22px,4vw,38px);font-weight:800;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.75);pointer-events:none;opacity:0;transition:opacity .35s;z-index:6;text-align:center}
+#flash{position:fixed;top:64px;left:50%;transform:translateX(-50%);font-size:13.5px;font-weight:700;color:#fff;background:rgba(8,12,24,.88);border:1px solid rgba(255,209,102,.55);border-radius:999px;padding:7px 16px;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s;z-index:22;max-width:min(420px,88vw);box-shadow:0 6px 20px rgba(0,0,0,.45)}
 #flash.on{opacity:1}
 #energyBox{position:fixed;left:18px;top:18px;width:186px;background:rgba(4,6,12,.66);border:1px solid rgba(150,190,255,.32);border-radius:12px;padding:9px 12px;z-index:5;user-select:none}
 #energyBox .t{font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:#d7e6ff;margin-bottom:6px}
@@ -294,12 +295,11 @@ body.mob-hud-on #hhWarn{font-size:13px;padding:6px 12px}
 <button id="orbBtn"></button>
 <div id="err"><div><h2>3B kütüphane yüklenemedi</h2><p>İnternet bağlantısını kontrol edip sayfayı yenile.</p></div></div>
 
-<script type="importmap">{"imports":{"three":"./assets/lib/three.module.min.js","lbl-sys":"./assets/lib/lbl-systems.js","lbl-mp":"./assets/lib/lbl-multiplayer.js","lbl-prog":"./assets/lib/lbl-progression.js"}}</script>
 <script type="module">
-import * as THREE from 'three';
-import { createSimulationEnhancements } from 'lbl-sys';
-import { createMultiplayer } from 'lbl-mp';
-import { createProgressionSystem } from 'lbl-prog';
+import * as THREE from '../assets/lib/three.module.min.js';
+import { createSimulationEnhancements } from '../assets/lib/lbl-systems.js?v=mp-v5';
+import { createMultiplayer } from '../assets/lib/lbl-multiplayer.js?v=mp-v5';
+import { createProgressionSystem } from '../assets/lib/lbl-progression.js?v=mp-v5';
 
 /* ================= Temel ================= */
 const canvas=document.getElementById('gl');
@@ -328,158 +328,105 @@ function tickQual(){const now=performance.now(),ft=now-QUAL.last;QUAL.last=now;Q
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();
 
-/* ================= 🗺️ İNİŞ BÖLGELERİ =================
-   Bölge, iniş noktasının çevresindeki araziyi, ışığı ve kaynakları değiştirir; kahramanlar yerinde kalır.
-   Seçim: site (window.LBL_REGION) > ?region= > localStorage > varsayılan. */
+/* ================= 🗺️ BİRLEŞİK AY COĞRAFYASI (TÜM BÖLGELER TEK HARİTADA) ================= */
 const REG=(()=>{
- const MOON=true;
  const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
  const g=(d,s)=>Math.exp(-(d*d)/(s*s));
- const base={def:false,rough:1,h:()=>0,col:()=>{},tex:t=>t,rockSkip:()=>false,blocked:()=>false,sun:null,earth:null,after:()=>{},feat:()=>{}};
- const L={};
- if(!MOON){
-  L.kumul={...base,def:true,id:'kumul',
-   name:{tr:'Kumul Ovası',en:'Dune Plains'},
-   info:{tr:'Rüzgârın şekillendirdiği kum tepeleri. Klasik iniş bölgesi.',en:'Sand dunes shaped by the wind. The classic landing site.'},
-   res:{ice:1,sun:2,shelter:1,mat:2}};
-  /* ---- Jezero: eski göl yatağı, batıdan gelen nehrin deltası, uzakta krater duvarı ---- */
-  const DX=-150,DZ=-60;
-  const chZ=x=>DZ+18*Math.sin(x*.021)+7*Math.sin(x*.057+1);
-  L.jezero={...base,id:'jezero',rough:.5,
-   name:{tr:'Jezero Krateri',en:'Jezero Crater'},
-   info:{tr:'Eski bir göl yatağı. Batıdan gelen nehir burada bir delta bıraktı. Perseverance 2021’de buraya indi.',en:'An ancient lake bed with a river delta from the west. Perseverance landed here in 2021.'},
-   fact:{tr:'📍 Jezero Krateri yaklaşık 45 km genişliğinde. Yaklaşık 3,5 milyar yıl önce burada bir göl vardı; batıdan gelen nehir solundaki katmanlı deltayı oluşturdu. Perseverance 18 Şubat 2021’de buraya indi, eski yaşam izleri arıyor.',
-         en:'📍 Jezero Crater is about 45 km wide. About 3.5 billion years ago it held a lake; a river from the west built the layered delta on your left. Perseverance landed here on 18 February 2021 to look for signs of ancient life.'},
-   res:{ice:0,sun:2,shelter:1,mat:3},
-   h(x,z){
-    const dx=x-DX,dz=z-DZ,r=Math.hypot(dx,dz),a=Math.atan2(dz,dx);
-    /* doğuya açılan yelpaze: 3 basamaklı katmanlar */
-    const wedge=sm(1.2,.7,Math.abs(a));
-    const t=(1-sm(70,125,r))*wedge;
-    const s=t*3,step=(Math.floor(s)+sm(.7,1,s-Math.floor(s)))/3;
-    let h=17*step;
-    /* deltaya akan kuru nehir yatağı (batıdan) */
-    if(x<DX-30){h-=2.0*g(z-chZ(x),9)*sm(-520,-420,x)}
-    /* krater duvarı */
-    const cr=Math.hypot(x+40,z+150);h+=42*g(cr-480,75)+10*g(cr-430,30);
-    return h},
-   col(c,x,z,h){
-    const dx=x-DX,dz=z-DZ,r=Math.hypot(dx,dz);
-    /* açık gri-kahve göl tabanı, kil lekeleri */
-    const n=fbm(x*.02+31,z*.02+5,3);
-    c.lerp({r:.86,g:.72,b:.6},.35);
-    if(n>.58)c.lerp({r:.72,g:.68,b:.6},Math.min(1,(n-.58)*3));
-    /* deltada katman bantları */
-    if(r<140&&h>.8){const b=Math.sin(h*1.7)*.5+.5;c.lerp(b>.5?{r:1.0,g:.86,b:.7}:{r:.55,g:.36,b:.27},.5)}
-    if(x<DX-30){const k=g(z-chZ(x),9)*sm(-520,-420,x);c.lerp({r:.6,g:.42,b:.32},k*.45)}},
-   rockSkip(x,z,q){return q<.3},
-   feat(){}};
-  /* ---- Buzlu ova: çokgen çatlaklı zemin, don yamaları, açıkta buz duvarı ---- */
-  const scX=z=>128+22*Math.sin(z*.017)+8*Math.sin(z*.05);
-  L.buzlu={...base,id:'buzlu',rough:.55,
-   name:{tr:'Buzlu Ova',en:'Icy Plains'},
-   info:{tr:'Toprağın hemen altında buz var. Sağdaki yamaçta buz duvarı açığa çıkmış.',en:'Ice lies just under the soil. An ice cliff is exposed on the slope to your right.'},
-   fact:{tr:'📍 Mars’ın orta enlemlerinde toprağın hemen altında buz bulunuyor. Radar ölçümleri bazı yerlerde kalın buz katmanları buldu; HiRISE kamerası da kayan yamaçlarda açığa çıkmış temiz buz duvarları gördü. Yerdeki çokgen desenler, buzun donup çözülmesiyle oluşur.',
-         en:'📍 In Mars’s mid-latitudes, ice lies just beneath the soil. Radar found thick ice layers in places, and the HiRISE camera spotted clean ice exposed on eroding slopes. The polygon patterns on the ground form as ice freezes and thaws.'},
-   res:{ice:3,sun:1,shelter:1,mat:1},
-   sun:new THREE.Vector3(-.62,.33,-.71),
-   h(x,z){return 11*sm(-5,5,x-scX(z))},
-   col(c,x,z,h){
-    const n=fbm(x*.012+11,z*.012+3,3);
-    if(n>.55)c.lerp({r:1.25,g:1.25,b:1.32},Math.min(.75,(n-.55)*3.2));
-    const dx=x-scX(z);
-    if(Math.abs(dx)<10&&h>1&&h<8.5){const b=Math.sin(h*2.2)*.5+.5;c.set(b>.35?0xd8ecff:0xa9c6e6).multiplyScalar(1.15)}},
-   tex(t){const cv=t.image,x=cv.getContext('2d'),S=cv.width;
-    /* döşenebilir Voronoi çatlakları: buz kamalarında don birikir */
-    const P=[];for(let i=0;i<6;i++)P.push([Math.random()*S,Math.random()*S]);
-    const id=x.getImageData(0,0,S,S),D=id.data;
-    for(let j=0;j<S;j++)for(let i=0;i<S;i++){let a=1e9,b=1e9;
-     for(const p of P)for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){const d=Math.hypot(i-p[0]-ox*S,j-p[1]-oy*S);if(d<a){b=a;a=d}else if(d<b)b=d}
-     const e=b-a;if(e<5){const o=(j*S+i)*4,k=e<2?.55:.25;D[o]+=(235-D[o])*k;D[o+1]+=(225-D[o+1])*k;D[o+2]+=(220-D[o+2])*k}}
-    x.putImageData(id,0,0);t.needsUpdate=true;return t},
-   rockSkip(x,z,q){return q<.4},
-   after(){try{hemi.color.set(0xf2dccb);scene.fog.color.set(0xc79c80)}catch(e){}},
-   feat(){ /* yamaçta açığa çıkmış buz: yüzeyin hemen üstünde ince bir şerit */
-    const NZ=110,NX=7,pos=[],col=[],idx=[];
-    for(let i=0;i<NZ;i++){const z=-330+i*6;for(let j=0;j<NX;j++){const x=scX(z)-5+j*10/(NX-1),h=H(x,z);
-      pos.push(x,h+.12,z);const b=Math.sin(h*2.2+z*.03)*.5+.5,k=(h>1.2&&h<9.5)?1:0;
-      if(k)col.push(.66+.2*b,.8+.12*b,.95);else col.push(.62,.36,.24);idx.push(k)}}
-    const ind=[];for(let i=0;i<NZ-1;i++)for(let j=0;j<NX-1;j++){const a=i*NX+j,b=a+1,c=a+NX,d=c+1;
-      if(idx[a]+idx[b]+idx[c]+idx[d]>=1){ind.push(a,c,b,b,c,d)}}
-    const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));gg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-    gg.setIndex(ind);gg.computeVertexNormals();
-    const m=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.25,metalness:.05,emissive:0x18283a,emissiveIntensity:.25,polygonOffset:true,polygonOffsetFactor:-2}));
-    m.receiveShadow=true;scene.add(m)}};
- }else{
-  L.apollo={...base,def:true,id:'apollo',
-   name:{tr:'Apollo Ovası',en:'Apollo Plains'},
-   info:{tr:'Apollo astronotlarının yürüdüğü düz ova. Klasik iniş bölgesi.',en:'The flat plain where Apollo astronauts walked. The classic landing site.'},
-   res:{ice:0,sun:2,shelter:1,mat:2}};
-  /* ---- Güney kutbu: alçak Güneş, ufukta Dünya, dibi hiç güneş görmeyen krater ---- */
-  const CX=135,CZ=-95,CR=70;
-  L.kutup={...base,id:'kutup',rough:1.25,
-   name:{tr:'Güney Kutbu',en:'South Pole'},
-   info:{tr:'Güneş ufkun hemen üstünde. Sağdaki kraterin dibi hiç güneş görmez, orada buz var.',en:'The Sun hangs just above the horizon. The crater on your right never sees sunlight, and holds ice.'},
-   fact:{tr:'📍 Ay’ın güney kutbunda Güneş ufkun hemen üstünde dolaşır: bazı tepeler neredeyse hep aydınlık, bazı kraterlerin dibi milyarlarca yıldır hiç güneş görmedi. LRO bu karanlık kraterlerde −240 °C civarı sıcaklıklar ölçtü ve buz izleri buldu. Artemis görevleri buraya inmeyi planlıyor.',
-         en:'📍 At the Moon’s south pole the Sun circles just above the horizon: some peaks are almost always lit, while some crater floors have not seen sunlight for billions of years. LRO measured about −240 °C in these dark craters and found signs of ice. Artemis missions plan to land here.'},
-   res:{ice:3,sun:3,shelter:1,mat:2},
-   sun:new THREE.Vector3(-.8,.075,-.6),
-   earth:new THREE.Vector3(.34,.055,.94),
-   h(x,z){const d=Math.hypot(x-CX,z-CZ);let h=0;
-    if(d<CR){const q=d/CR;h-=30*(1-q*q*q*q)}h+=6*g(d-CR,14);
-    h+=16*g(Math.hypot(x+150,z+150),48);   /* hep aydınlık tepe */
-    return h},
-   col(c,x,z,h){const d=Math.hypot(x-CX,z-CZ);
-    c.lerp({r:.9,g:.9,b:.92},.18);
-    if(d<CR*.8)c.multiplyScalar(.28+.72*sm(CR*.45,CR*.8,d))},
-   rockSkip(x,z,q){return Math.hypot(x-CX,z-CZ)<CR*.6&&q<.7},
-   blocked(x,z){return Math.hypot(x-CX,z-CZ)<CR*.55},
-   after(){try{hemi.intensity=.5;sunL.intensity=4.6}catch(e){}},
-   feat(){ /* gölgeli krater tabanında don parıltıları */
-    const N=420,pos=new Float32Array(N*3);
-    for(let i=0;i<N;i++){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*CR*.5,x=CX+Math.cos(a)*r,z=CZ+Math.sin(a)*r;pos[i*3]=x;pos[i*3+1]=H(x,z)+.08;pos[i*3+2]=z}
-    const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.BufferAttribute(pos,3));
-    const m=new THREE.PointsMaterial({color:0xcfe6ff,size:.13,transparent:true,opacity:.8,depthWrite:false});
-    const p=new THREE.Points(gg,m);scene.add(p);REG._spark=m}};
-  /* ---- Lav tüneli: dev çukur ağzı (skylight), koyu bazalt ova ---- */
-  const PX=-112,PZ=-72,PR=27;
-  L.tunel={...base,id:'tunel',rough:.75,
-   name:{tr:'Lav Tüneli',en:'Lava Tube'},
-   info:{tr:'Koyu bazalt ovası. Soldaki dev çukur, yeraltındaki bir lav tünelinin ağzı.',en:'A dark basalt plain. The huge pit on your left opens into an underground lava tube.'},
-   fact:{tr:'📍 Japonya’nın Kaguya uydusu 2009’da Ay’da yaklaşık 65 m genişliğinde bir çukur buldu: altında boş bir lav tüneli olabilir. LRO ölçümlerine göre böyle çukurların gölgeli kısımları gece gündüz yaklaşık 17 °C’de kalıyor. Tünel, astronotları radyasyondan ve küçük göktaşlarından korur.',
-         en:'📍 In 2009 Japan’s Kaguya orbiter found a pit about 65 m wide on the Moon: an empty lava tube may lie beneath it. LRO data show the shaded parts of such pits stay around 17 °C day and night. A tube would shield astronauts from radiation and small meteorites.'},
-   res:{ice:0,sun:2,shelter:3,mat:2},
-   h(x,z){const d=Math.hypot(x-PX,z-PZ);return -30*(1-sm(PR-7,PR-1,d))+1.4*g(d-PR-4,5)},
-   col(c,x,z,h){const d=Math.hypot(x-PX,z-PZ);c.multiplyScalar(.72);if(d<PR-.5)c.multiplyScalar(.02)},
-   rockSkip(x,z,q){return Math.hypot(x-PX,z-PZ)<PR+3},
-   blocked(x,z){return Math.hypot(x-PX,z-PZ)<PR+5},
-   feat(){
-    /* iç duvar: yukarıda regolit, aşağı indikçe karanlık */
-    const cv=document.createElement('canvas');cv.width=64;cv.height=256;const x=cv.getContext('2d');
-    const gr=x.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#6f6c66');gr.addColorStop(.22,'#3a3835');gr.addColorStop(.55,'#0c0c0c');gr.addColorStop(1,'#000');
-    x.fillStyle=gr;x.fillRect(0,0,64,256);
-    for(let i=0;i<260;i++){x.fillStyle=`rgba(${Math.random()<.5?0:140},${Math.random()<.5?0:136},${Math.random()<.5?0:130},.18)`;x.fillRect(Math.random()*64,Math.random()*120,2+Math.random()*5,1+Math.random()*3)}
-    const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;tx.wrapS=THREE.RepeatWrapping;tx.repeat.set(10,1);
-    let rim=0;for(let i=0;i<16;i++){const a=i/16*6.283;rim+=H(PX+Math.cos(a)*(PR+3),PZ+Math.sin(a)*(PR+3))}rim/=16;
-    const w=new THREE.Mesh(new THREE.CylinderGeometry(PR,PR*.97,10,48,1,true),new THREE.MeshBasicMaterial({map:tx,side:THREE.BackSide}));
-    w.position.set(PX,rim-4.8,PZ);scene.add(w);
-    const b=new THREE.Mesh(new THREE.CircleGeometry(PR*.99,48),new THREE.MeshBasicMaterial({color:0x000000}));b.rotation.x=-Math.PI/2;b.position.set(PX,rim-8.5,PZ);scene.add(b);
-    REG._rim=rim;
-    ROCKS.push({x:PX,z:PZ,r:PR+.8,h:99,big:true,pit:true});
-    /* çukurun çevresinde iri kaya halkası */
-    const geo=new THREE.IcosahedronGeometry(1,1),mat=new THREE.MeshStandardMaterial({color:0x55534f,roughness:.95,flatShading:true});
-    const im=new THREE.InstancedMesh(geo,mat,46),o=new THREE.Object3D();let n=0;
-    for(let i=0;i<46;i++){const a=Math.random()*6.283,r=PR+6+Math.random()*16,x2=PX+Math.cos(a)*r,z2=PZ+Math.sin(a)*r;
-     if(VEH.some(v=>Math.hypot(v.x-x2,v.z-z2)<v.r+4))continue;
-     const s=.35+Math.random()*.9;o.position.set(x2,H(x2,z2)+s*.25,z2);o.rotation.set(Math.random()*3,Math.random()*6,Math.random()*3);o.scale.set(s*(1+Math.random()*.5),s*.6,s);o.updateMatrix();im.setMatrixAt(n++,o.matrix);
-     if(s>.45)ROCKS.push({x:x2,z:z2,r:s*1.1,h:s*.9,big:true})}
-    im.count=n;im.castShadow=true;im.receiveShadow=true;scene.add(im)},
-   pit:{x:PX,z:PZ,r:PR}};
- }
- let want=null;
- try{want=window.LBL_REGION||new URLSearchParams(location.search).get('region')||localStorage.getItem('lbl-region-'+(MOON?'moon':'mars'))}catch(e){}
- const R=L[want]||Object.values(L).find(r=>r.def);
- R.all=L;return R})();
+ const CX=185,CZ=-130,CR=72;       /* Shackleton Krateri · Güney Kutbu */
+ const PX=-165,PZ=-105,PR=27;      /* Marius Hills · Lav Tüneli */
+ const TX=185,TZ=145,TR=54;        /* Tycho Krateri */
+ const HX=-175,HZ=140;             /* Hadley Kanyonu · Mare Imbrium */
+ const KX=0,KZ=-475,KR=64;         /* Copernicus Sırtları */
+ const zones=[
+  {id:'apollo',em:'🌕',tr:'Mare Tranquillitatis · Apollo Ovası',en:'Sea of Tranquility · Apollo Plains',x:0,z:-120,r:125,fill:'rgba(160,185,235,0.08)',stroke:'rgba(160,185,235,0.35)'},
+  {id:'kutup',em:'❄️',tr:'Shackleton Krateri · Güney Kutbu',en:'Shackleton Crater · South Pole',x:CX,z:CZ,r:78,fill:'rgba(120,210,255,0.16)',stroke:'rgba(120,210,255,0.65)'},
+  {id:'tunel',em:'🕳️',tr:'Marius Hills · Lav Tüneli',en:'Marius Hills · Lava Tube',x:PX,z:PZ,r:62,fill:'rgba(168,85,247,0.14)',stroke:'rgba(192,132,252,0.6)'},
+  {id:'tycho',em:'✨',tr:'Tycho Krateri',en:'Tycho Ray Crater',x:TX,z:TZ,r:68,fill:'rgba(255,235,160,0.14)',stroke:'rgba(255,215,100,0.6)'},
+  {id:'hadley',em:'⛰️',tr:'Mare Imbrium · Hadley Kanyonu',en:'Mare Imbrium · Hadley Rille',x:HX,z:HZ,r:72,fill:'rgba(96,165,250,0.13)',stroke:'rgba(96,165,250,0.55)'},
+  {id:'copernicus',em:'🌋',tr:'Copernicus Sırtları',en:'Copernicus Highlands',x:KX,z:KZ,r:74,fill:'rgba(248,113,113,0.12)',stroke:'rgba(248,113,113,0.5)'}
+ ];
+ const R={
+  def:true,id:'unified',rough:1.0,zones,
+  name:{tr:'Ay · Birleşik Yüzey',en:'Moon · Unified Surface'},
+  info:{tr:'Ayın bilinen tüm bölgeleri tek haritada.',en:'All known lunar regions on one map.'},
+  res:{ice:3,sun:3,shelter:3,mat:3},
+  sun:null,earth:null,
+  pit:{x:PX,z:PZ,r:PR},
+  h(x,z){
+   let h=0;
+   /* 1) Shackleton Krateri (Güney Kutbu) + Ebedi Işık Tepesi */
+   const dc=Math.hypot(x-CX,z-CZ);
+   if(dc<CR){const q=dc/CR;h-=28*(1-q*q*q*q)}
+   h+=6.5*g(dc-CR,14);
+   h+=16*g(Math.hypot(x+230,z-180),48);
+   /* 2) Marius Hills Lav Tüneli Çukuru */
+   const dp=Math.hypot(x-PX,z-PZ);
+   h+=-28*(1-sm(PR-7,PR-1,dp))+1.6*g(dp-PR-4,5);
+   /* 3) Tycho Krateri: belirgin kenar + merkezi zirve */
+   const dt=Math.hypot(x-TX,z-TZ);
+   if(dt<TR){const q=dt/TR;h-=16*(1-q*q*q)+14*g(dt,12)}
+   h+=7.5*g(dt-TR,11);
+   /* 4) Hadley Rille Kanyonu (kıvrımlı yarık) */
+   if(Math.hypot(x-HX,z-HZ)<95){
+    const rilleX=HX+18*Math.sin((z-HZ)*.045);
+    h-=10.5*g(x-rilleX,12)*(1-sm(65,95,Math.abs(z-HZ)));
+   }
+   /* 5) Copernicus Sırtları */
+   const dk=Math.hypot(x-KX,z-KZ);
+   if(dk<KR){const q=dk/KR;h-=14*(1-q*q*q)+11*g(dk,14)}
+   h+=9*g(dk-KR,13);
+   return h;
+  },
+  col(c,x,z,h){
+   const dc=Math.hypot(x-CX,z-CZ);
+   if(dc<CR*.85)c.multiplyScalar(.30+.70*sm(CR*.42,CR*.85,dc));
+   const dp=Math.hypot(x-PX,z-PZ);
+   if(dp<PR+36){c.multiplyScalar(.76);if(dp<PR-.5)c.multiplyScalar(.02)}
+   const dt=Math.hypot(x-TX,z-TZ);
+   if(dt<TR*1.9){
+    const ang=Math.atan2(z-TZ,x-TX);
+    const ray=Math.pow(Math.max(0,Math.cos(ang*6)),4)*(1-sm(TR*.4,TR*1.9,dt));
+    c.lerp({r:1.05,g:1.05,b:1.1},Math.min(.55,ray*.6+(dt<TR*.35?.35:0)));
+   }
+   if(Math.hypot(x-HX,z-HZ)<85)c.multiplyScalar(.82);
+  },
+  tex:t=>t,
+  rockSkip(x,z,q){
+   if(Math.hypot(x-PX,z-PZ)<PR+4)return true;
+   if(Math.hypot(x-CX,z-CZ)<CR*.6&&q<.7)return true;
+   return false;
+  },
+  blocked(x,z){
+   return Math.hypot(x-PX,z-PZ)<PR+5||Math.hypot(x-CX,z-CZ)<CR*.52;
+  },
+  after(){},
+  feat(){
+   /* Shackleton buz kristali parıltıları */
+   const N=420,pos=new Float32Array(N*3);
+   for(let i=0;i<N;i++){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*CR*.5,x=CX+Math.cos(a)*r,z=CZ+Math.sin(a)*r;pos[i*3]=x;pos[i*3+1]=H(x,z)+.1;pos[i*3+2]=z}
+   const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+   const m=new THREE.PointsMaterial({color:0xcfe6ff,size:.15,transparent:true,opacity:.85,depthWrite:false});
+   scene.add(new THREE.Points(gg,m));R._spark=m;
+   /* Lav tüneli iç duvarı + karanlık zemin + kaya halkası */
+   const cv=document.createElement('canvas');cv.width=64;cv.height=256;const x=cv.getContext('2d');
+   const gr=x.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#6f6c66');gr.addColorStop(.22,'#3a3835');gr.addColorStop(.55,'#0c0c0c');gr.addColorStop(1,'#000');
+   x.fillStyle=gr;x.fillRect(0,0,64,256);
+   const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;tx.wrapS=THREE.RepeatWrapping;tx.repeat.set(10,1);
+   let rim=0;for(let i=0;i<16;i++){const a=i/16*6.283;rim+=H(PX+Math.cos(a)*(PR+3),PZ+Math.sin(a)*(PR+3))}rim/=16;
+   const w=new THREE.Mesh(new THREE.CylinderGeometry(PR,PR*.97,10,48,1,true),new THREE.MeshBasicMaterial({map:tx,side:THREE.BackSide}));
+   w.position.set(PX,rim-4.8,PZ);scene.add(w);
+   const b=new THREE.Mesh(new THREE.CircleGeometry(PR*.99,48),new THREE.MeshBasicMaterial({color:0x000000}));b.rotation.x=-Math.PI/2;b.position.set(PX,rim-8.5,PZ);scene.add(b);
+   R._rim=rim;ROCKS.push({x:PX,z:PZ,r:PR+.8,h:99,big:true,pit:true});
+   const geo=new THREE.IcosahedronGeometry(1,1),mat=new THREE.MeshStandardMaterial({color:0x55534f,roughness:.95,flatShading:true});
+   const im=new THREE.InstancedMesh(geo,mat,42),o=new THREE.Object3D();let n=0;
+   for(let i=0;i<42;i++){const a=Math.random()*6.283,r=PR+6+Math.random()*16,x2=PX+Math.cos(a)*r,z2=PZ+Math.sin(a)*r;
+    if(VEH.some(v=>Math.hypot(v.x-x2,v.z-z2)<v.r+4))continue;
+    const s=.35+Math.random()*.9;o.position.set(x2,H(x2,z2)+s*.25,z2);o.rotation.set(Math.random()*3,Math.random()*6,Math.random()*3);o.scale.set(s*(1+Math.random()*.5),s*.6,s);o.updateMatrix();im.setMatrixAt(n++,o.matrix);
+    if(s>.45)ROCKS.push({x:x2,z:z2,r:s*1.1,h:s*.9,big:true})}
+   im.count=n;im.castShadow=true;im.receiveShadow=true;scene.add(im);
+  }
+ };
+ return R})();
 
 /* Ay: atmosfer yok — uzaklık sisi yok, ufuk simsiyah */
 scene.fog=new THREE.Fog(0x05060a,90,1400);
@@ -2272,7 +2219,7 @@ function heliPhysics(dt,f,s,mob,joyMag){
  /* yakıt: itki ne kadar büyükse o kadar hızlı biter (yerçekimi az → yakıt uzun yeter) */
  if(HELI.engine&&HELI.rpm>0.05){
   /* menzil: bir depo ≈ 4 kahramanlık yol (FUEL_RANGE m); havada kalmak da biraz yakar */
-  const use=HELI.landed?0.0004:(Math.hypot(HELI.vx,HELI.vz)/FUEL_RANGE+aT/(HG*110));   /* asılı dururken ~110 sn'de depo biter */
+  const use=HELI.landed?0.00005:(Math.hypot(HELI.vx,HELI.vz)/FUEL_RANGE+aT/(HG*480));   /* asılı dururken ~110 sn'de depo biter */
   HELI.batt=Math.max(HELI.landed?0:.002,HELI.batt-dt*use)}
  if(HELI.batt<.18&&HELI.batt>0&&!HELI.landed&&!HELI._lowMsg){HELI._lowMsg=true;heliWarn(ht('low'),3)}
  if(HELI.batt>.25)HELI._lowMsg=false;
@@ -2424,7 +2371,7 @@ function tickHeliWorld(dt,t){
    Bir depo ≈ 4 kahramanlık yol. Yakıt yalnızca üste, adım adım üretilerek doldurulur.
    Mars: CO₂ toplama → MOXIE (O₂) → buzdan su → elektroliz (H₂) → Sabatier (CH₄) → depo
    Ay:   gölgedeki kraterden buz → ısıtma (su) → elektroliz (H₂ + O₂) → sıvılaştırma → depo */
-const FUEL_RANGE=SHIP_MOON?520:420;   /* + havada asılı durma payı → bir depo ≈ 4 kahraman */
+const FUEL_RANGE=SHIP_MOON?2600:2200;   /* + havada asılı durma payı → bir depo ≈ 4 kahraman */
 const BASES=[];let _basesBuilt=false;
 const FTX={tr:{
  base:'YAKIT ÜSSÜ',baseN:n=>'YAKIT ÜSSÜ '+n,make:'⛽ YAKIT ÜRET (F)',hintBase:'⛽ Yakıt Üssü! Kâşif-1 ile bu piste inince yakıtı burada kendin üretebilirsin.',
@@ -2856,9 +2803,22 @@ function tickWorldFix(dt){
   else _rvStuck=Math.max(0,_rvStuck-dt)}
 }
 /* uzun bilgi notları için küçük bilgi kartı (büyük ekran yazısı yerine) */
-function infoToast(txt,sec){let el=document.getElementById('lblInfoToast');
- if(!el){el=document.createElement('div');el.id='lblInfoToast';el.style.cssText='position:fixed;left:50%;top:96px;transform:translateX(-50%);max-width:min(460px,86vw);z-index:45;background:rgba(8,12,24,.88);border:1px solid rgba(255,209,102,.6);color:#fff;border-radius:14px;padding:10px 14px;font:600 14px/1.45 system-ui,sans-serif;text-align:center;pointer-events:none;transition:opacity .4s;opacity:0;box-shadow:0 8px 24px rgba(0,0,0,.45)';document.body.appendChild(el)}
- el.textContent=txt;el.style.opacity='1';clearTimeout(el._t);el._t=setTimeout(()=>{el.style.opacity='0'},(sec||8)*1000)}
+function infoToast(txt,sec){
+ let feed=document.getElementById('lblSideFeed');
+ if(!feed){
+  feed=document.createElement('div');feed.id='lblSideFeed';
+  feed.style.cssText='position:fixed;right:14px;top:248px;width:min(232px,56vw);z-index:24;display:flex;flex-direction:column;gap:6px;pointer-events:none';
+  document.body.appendChild(feed);
+  const st=document.createElement('style');
+  st.textContent='body.mob-hud-on #lblSideFeed{top:102px;right:8px;width:min(196px,52vw)}#lblSideFeed .sf-item{background:rgba(8,12,24,.84);border:1px solid rgba(255,209,102,.48);border-right:3px solid #ffd166;color:#eef4ff;border-radius:10px;padding:6px 9px;font:600 11.5px/1.35 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.4);transition:opacity .35s,transform .35s;opacity:1}';
+  document.head.appendChild(st);
+ }
+ while(feed.children.length>=3)feed.firstElementChild.remove();
+ const item=document.createElement('div');item.className='sf-item';item.textContent=txt;
+ feed.appendChild(item);
+ const ms=Math.min(5500,(sec||4.5)*1000);
+ setTimeout(()=>{item.style.opacity='0';item.style.transform='translateX(14px)';setTimeout(()=>item.remove(),380)},ms);
+}
 
 /* ================= 🗺️ BÖLGE: özellikler, tanıtım, koruma ================= */
 try{REG.after();REG.feat()}catch(e){console.warn('bölge özelliği kurulamadı',e)}
@@ -2883,13 +2843,13 @@ function tickRegion(dt,t){
    Her çarpma yerde küçük, yeni bir krater bırakır. Oyuncunun baktığı yöne, 30-55 m öteye düşer (asla üstüne değil). */
 const METEO={next:45+Math.random()*30,live:[],craters:[],n:0};
 const MTX={tr:{
- look:'☄️ Gökyüzüne bak! Bir meteor geliyor…',
- moon:n=>`💥 Ay'a bir göktaşı çarptı! Ay'da hava olmadığı için göktaşları yanmadan yere ulaşır; ses de duymadın, çünkü sesi taşıyacak hava yok. Ay'a her gün pinpon topu büyüklüğünde yaklaşık 100 göktaşı çarpıyor. (Gördüğün: ${n})`,
- mars:n=>`💥 Mars'a bir göktaşı çarptı! İnce hava onu biraz yaktı ama durduramadı. Mars'a her yıl basketbol topu büyüklüğünde yaklaşık 300 göktaşı çarpıyor; InSight bu sarsıntıları hissetti. (Gördüğün: ${n})`},
+ look:'☄️ Meteor yaklaşıyor…',
+ moon:n=>`☄️ Meteor çarptı (#${n}) · Ay havasız olduğu için sessiz düştü.`,
+ mars:n=>`☄️ Meteor çarptı (#${n}) · İnce atmosferde parlayıp krater açtı.`},
 en:{
- look:'☄️ Look at the sky! A meteor is coming…',
- moon:n=>`💥 A space rock hit the Moon! With no air, space rocks reach the ground without burning up, and you heard nothing because there is no air to carry sound. About 100 ping-pong-ball-sized rocks hit the Moon every day. (Seen: ${n})`,
- mars:n=>`💥 A space rock hit Mars! The thin air heated it but could not stop it. About 300 basketball-sized rocks hit Mars every year, and InSight felt their shaking. (Seen: ${n})`}};
+ look:'☄️ Meteor incoming…',
+ moon:n=>`☄️ Meteor impact (#${n}) · Silent hit in lunar vacuum.`,
+ mars:n=>`☄️ Meteor impact (#${n}) · Burned through thin Martian air.`}};
 const mtt=k=>(MTX[LANG]||MTX.tr)[k];
 function _radTex(stops){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
  const g=x.createRadialGradient(64,64,0,64,64,64);for(const [o,col] of stops)g.addColorStop(o,col);x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}
@@ -3088,7 +3048,7 @@ const P={x:0,z:0,y:0,vy:0,yaw:0,pitch:0,bob:0,onG:true,lastStep:0,jx:0,jz:0,air:
 const KID=buildKid();KID.traverse(o=>{o.castShadow=true});
 scene.add(KID);
 const EYE=1.22,BODY=0.40,keys={};
-const ENERGY={v:1,run:20,fill:10};
+const ENERGY={v:1,run:40,fill:8};
 const RIDEOBJ=buildLRV();RIDEOBJ.visible=false;RIDEOBJ.scale.setScalar(1.18);
 RIDEOBJ.traverse(o=>{o.castShadow=true;o.receiveShadow=true});
 scene.add(RIDEOBJ);
@@ -3100,7 +3060,7 @@ const LPOS={x:0,z:-4.2};
 LANDER.position.set(LPOS.x,H(LPOS.x,LPOS.z),LPOS.z);
 LANDER.rotation.y=0;scene.add(LANDER);
 P.x=LPOS.x+2.0;P.z=LPOS.z+3.6;P.yaw=0;
-addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='Space')e.preventDefault();if(e.code==='KeyM')toggleSound()});
+addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='Space')e.preventDefault();if(e.code==='KeyN')toggleSound()});
 addEventListener('keyup',e=>keys[e.code]=0);
 window.__MOB={joyX:0,joyY:0,sprint:false,jump:false,lookActive:false};
 let SHIFT=false;
@@ -3284,7 +3244,7 @@ goBtn.onclick=()=>{
  if(!ageCheck())return;
  $('start').style.display='none';
  /* LBL: önce avatar tasarım ekranı, sonra Ay */
- lblOpenDesigner(()=>{started=true;initAudio();setHint(tx('hintLander'));$('orbBtn').style.display='block'})};
+ lblOpenDesigner(()=>{started=true;initAudio();setHint(tx('hintLander'));$('orbBtn').style.display='block';try{parent.postMessage({type:'lbl-avatar-ready'},'*')}catch(e){}})};
 document.getElementById('finb').onclick=()=>{document.getElementById('fin').style.display='none'};
 rideBtn.onclick=()=>{
  if(RIDE.cooldown>0)return;
@@ -3306,6 +3266,9 @@ const SYS=createSimulationEnhancements({
  getFuelLabOpen:()=>(typeof fuelLabOpen==='function'&&fuelLabOpen())||(typeof PROG!=='undefined'&&PROG.isModalOpen()),
  getIntroOpen:()=>typeof intro!=='undefined'&&intro.classList.contains('on'),
  isLaunching:()=>typeof PROG!=='undefined'&&PROG.isLaunching(),
+ getZones:()=>REG.zones||[],
+ getRocketPos:()=>typeof PROG!=='undefined'?PROG.getRocketPos():null,
+ onRegionChange:(zn)=>infoToast('📍 '+(zn.em?zn.em+' ':'')+(LANG==='en'?zn.en:zn.tr),4),
  onInspectVehicle:(vid)=>typeof PROG!=='undefined'&&PROG.onInspectVehicle(vid),
  onBuildPiece:(tp)=>typeof PROG!=='undefined'&&PROG.onBuildPiece(tp),
  onPickupCanister:()=>typeof PROG!=='undefined'&&PROG.onPickupCanister(),
@@ -3686,20 +3649,20 @@ function frame(){
   D.g.attributes.position.needsUpdate=true;
   D.base.position.set(D.x,baseY+.4,D.z);
   const pd2=Math.hypot(D.x-P.x,D.z-P.z);
-  D.pts.material.opacity=Math.max(0,.45*Math.min(1,(260-pd2)/120));
+  D.pts.material.opacity=Math.max(0,.45*Math.min(1,(260-pd2)/120));if(started&&!THROWN.on&&!HELI.on&&!(typeof MP!=='undefined'&&MP.isPassenger())&&pd2<D.rad*2.6&&pd2>D.rad+1.6){const a2=Math.atan2(D.z-P.z,D.x-P.x),k=(1-pd2/(D.rad*2.6))*dt*9;P.x+=(Math.cos(a2)*4+Math.cos(a2+1.57)*3)*k;P.z+=(Math.sin(a2)*4+Math.sin(a2+1.57)*3)*k}
   /* --- YAKALANMA: hortumun içine girersen kâşif fırlar --- */
   if(started&&pd2<D.rad+1.6&&!THROWN.on&&!HELI.on&&!MP.isPassenger()){
    THROWN.on=true;THROWN.t=0;
-   THROWN.vy=9+Math.random()*4;
+   THROWN.vy=17+Math.random()*7;
    const a=Math.atan2(P.z-D.z,P.x-D.x)+ (Math.random()-.5)*1.2;
-   THROWN.vx=Math.cos(a)*(5+Math.random()*3);
-   THROWN.vz=Math.sin(a)*(5+Math.random()*3);
-   THROWN.spin=(Math.random()-.5)*9;
+   THROWN.vx=Math.cos(a)*(11+Math.random()*6);
+   THROWN.vz=Math.sin(a)*(11+Math.random()*6);
+   THROWN.spin=(Math.random()-.5)*20;ENERGY.v=0;
    showFlash(tx('tutfYakala'));
    if(RIDE.on)dismountRover();
   }
  }
- if(DEVILS.length<3&&Math.random()<dt*.02)spawnDevil();
+ if(DEVILS.length<6&&Math.random()<dt*.05)spawnDevil();
 
  /* ---------- FIRLATILMA ---------- */
  if(THROWN.on){
@@ -3914,6 +3877,24 @@ window.__SIM_API = {
     toggleSound();
     return muted;
   },
+  toggleMap() {
+    if (!started) return false;
+    return SYS.toggleMap();
+  },
+  toggleCam() {
+    if (!started) return 'tp';
+    if (HELI.on) { const hb = document.getElementById('hbCam'); if (hb) hb.click(); return HELI.cam === 0 ? 'fp' : 'tp'; }
+    return SYS.toggleCamMode();
+  },
+  toggleBuild() {
+    if (!started) return false;
+    SYS.toggleBuildMode();
+    return SYS.isBuildMode();
+  },
+  openProgression() {
+    if (!started) return;
+    PROG.openPanel();
+  },
   toggleLog() {
     const lg = document.getElementById('log');
     if (!lg) return false;
@@ -3982,7 +3963,7 @@ applyLang();setReady();
 /* ---- Gezegenler Arası Roket İnişi (Başlangıç/Avatar ekranını atlayıp doğrudan iniş yap) ---- */
 (function checkRocketArrival(){
  const q=new URLSearchParams(location.search);
- const arr=window.__AUTO_ARRIVE||(q.get('arrive')==='1'?{from:q.get('from')||''}:null);
+ const arr=window.__AUTO_ARRIVE||(q.get('arrive')==='1'?{from:q.get('from')||'',explorer:q.get('explorer')||'',age:q.get('age')||'',reset:q.get('reset')==='1'}:null);
  if(!arr)return;
  try{
   const saved=JSON.parse(localStorage.getItem(LBL_STORAGE)||'null');
@@ -4010,6 +3991,7 @@ applyLang();setReady();
   try{parent.postMessage({type:'lbl-avatar-ready'},'*')}catch(e){}
  },400);
 })();
+try{parent.postMessage({type:'lbl-sim-mounted'},'*')}catch(e){}
 frame();
 </script>
 <script>

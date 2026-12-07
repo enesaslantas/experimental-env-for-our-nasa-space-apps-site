@@ -5,7 +5,7 @@
    - Ortak Paylasilan Araclar (Rover & Kasif-1) + Spawn Noktasinda Otomatik Yeniden Dogma
    - Kalici Online 3B Insa (Base Building) Senkronizasyonu (Ciksan da Silinmez!)
    ========================================================= */
-import { attachTrunkToHeli, animateHeliTrunk, buildFuelCanister } from "./lbl-systems.js";
+import { attachTrunkToHeli, animateHeliTrunk, buildFuelCanister } from "./lbl-systems.js?v=mp-v5";
 
 const FIREBASE_SDK_VER = "10.14.1";
 const MAX_PASSENGERS = 2;
@@ -131,16 +131,15 @@ function injectStyles() {
     #mpPassBtn.exit{border-color:#ffb08f;background:linear-gradient(135deg,#e76f51,#c13c2a)}
     #mpPassBtn.board-shared{border-color:#ffd166;background:linear-gradient(135deg,#2f6fd6,#1a428a)}
     #mpPassBanner{position:fixed;left:50%;top:114px;transform:translateX(-50%);z-index:24;display:none;padding:5px 14px;border-radius:999px;background:rgba(8,14,28,.82);border:1px solid rgba(128,255,219,.55);color:#b6ffea;font:700 12.5px/1.3 "Segoe UI",system-ui,sans-serif;pointer-events:none;white-space:nowrap}
-    body.mob-hud-on #mpHud{top:72px;left:10px;bottom:auto}
-    body.mob-hud-on #vitals{top:112px !important}
+    body.mob-hud-on #mpHud{top:58px;left:10px;bottom:auto}
+    body.mob-hud-on #vitals{display:none !important}
     body.mob-hud-on #mpBadge{padding:4px 9px;font-size:11px}
-    body.mob-hud-on #mpPassBtn{bottom:auto;top:198px;padding:7px 14px;font-size:12.5px}
-    body.mob-hud-on #mpPassBanner{top:154px;font-size:11.5px}
+    body.mob-hud-on #mpPassBtn{top:auto;bottom:196px;padding:8px 15px;font-size:12.5px}
+    body.mob-hud-on #mpPassBanner{top:92px;font-size:11px}
     @media (orientation:portrait) and (max-width:600px){
-      body.mob-hud-on #mpHud{top:106px;left:10px}
-      body.mob-hud-on #vitals{top:146px !important}
-      body.mob-hud-on #mpPassBtn{top:234px}
-      body.mob-hud-on #mpPassBanner{top:190px}
+      body.mob-hud-on #mpHud{top:60px;left:8px}
+      body.mob-hud-on #mpPassBtn{bottom:204px}
+      body.mob-hud-on #mpPassBanner{top:94px}
     }
   `;
   document.head.appendChild(st);
@@ -1181,6 +1180,31 @@ export function createMultiplayer(ctx) {
     isConnected: () => connected,
     hasSharedVehicles: () => connected && sharedVehs.size > 0,
     getSharedHelis: () => Array.from(sharedVehs.values()).filter(v => v.type === "heli"),
+    getRemotePlayersSnapshot: () => {
+      const out = [];
+      for (const [uid, r] of remotes) {
+        const tgt = r.target || {};
+        out.push({
+          uid,
+          name: tgt.name || "Kâşif",
+          x: r.pos.x,
+          z: r.pos.z,
+          yaw: r.pos.yaw || 0,
+          ride: !!tgt.ride,
+          heli: !!tgt.heli,
+          passenger: !!tgt.hostId
+        });
+      }
+      return out;
+    },
+    getSharedVehiclesSnapshot: () => {
+      const out = [];
+      for (const v of sharedVehs.values()) {
+        if (v.driverId || !v.mesh || !v.mesh.visible) continue;
+        out.push({ id: v.id, type: v.type, x: v.x, z: v.z, batt: v.batt ?? 1 });
+      }
+      return out;
+    },
     getActiveVehId: () => activeVehId,
     claimSharedVehicle,
     ensureActiveVehicleForLocalDrive,
