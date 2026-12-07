@@ -5723,7 +5723,6 @@ i18nTree(document.body);
     if (fullBtn) fullBtn.textContent = T("⛶ Full screen", "⛶ Tam ekran");
     syncTouchMode();
   }
-  renderPickAndBars();
 
   /* ---------- İniş bölgeleri ---------- */
   const REGIONS = {
@@ -5745,6 +5744,7 @@ i18nTree(document.body);
     return REGIONS[w].some(x => x.id === r) ? r : REGIONS[w][0].id;
   }
   function regionName(w, id) { const r = REGIONS[w].find(x => x.id === id) || REGIONS[w][0]; return (getLang() === "tr" ? r.tr : r.en)[0]; }
+  renderPickAndBars();
   let pickWorld = "moon", pickSel = null;
   function closePicker() { const o = box.querySelector(".region-pick"); if (o) o.remove(); }
   function openPicker(w) {
@@ -5761,7 +5761,7 @@ i18nTree(document.body);
     o.className = "region-pick" + (w === "mars" ? " mars" : "");
     o.innerHTML = `<h3>${tr ? "Nereye ineceksin?" : "Where will you land?"}</h3>
       <p class="rp-sub">${tr ? "Her bölgenin arazisi, ışığı ve kaynakları farklı. Kahramanlar her bölgede seni bekliyor." : "Each region has different terrain, light and resources. The heroes are waiting in every region."}</p>
-      <div class="rp-world"><button type="button" data-w="moon" class="${w === "moon" ? "on" : ""}">🌕 ${tr ? "Ay" : "Moon"}</button><button type="button" data-w="mars" class="${w === "mars" ? "on" : ""}">🔴 Mars</button></div>
+      <div class="rp-world"><button type="button" class="on" style="cursor:default">${w === "mars" ? (tr ? "🔴 Mars İniş Bölgeleri" : "🔴 Mars Landing Regions") : (tr ? "🌕 Ay İniş Bölgeleri (Mars'a Roketle Ulaşılır)" : "🌕 Moon Landing Regions (Reach Mars via Rocket)")}</button></div>
       <div class="rp-cards">${REGIONS[w].map(r => { const t = tr ? r.tr : r.en; return `<button type="button" class="rp-card ${pickSel === r.id ? "on" : ""}" data-r="${r.id}">
         <span class="em">${r.em}</span><span class="tag">${t[1]}</span><b>${t[0]}</b><p>${t[2]}</p>
         <span class="rp-res">${r.res.map((v, i) => `<span>${rl[i]} <i>${dots(v)}</i></span>`).join("")}</span></button>`; }).join("")}</div>
@@ -5784,7 +5784,7 @@ i18nTree(document.body);
     if (e.target.closest("[data-region]")) openPicker(current || "moon");
   };
 
-  const SIM_VER = "mp-v4";
+  const SIM_VER = "mp-v4.1";
   const SIM_CACHE = {};
   function decode(id) {
     if (!SIM_CACHE[id]) SIM_CACHE[id] = fetch("sim/" + id + ".html?v=" + SIM_VER).then(r => r.ok ? r.text() : "").catch(() => "");

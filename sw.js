@@ -1,9 +1,9 @@
 /* Geride Kalanlar Ligi · service worker
    Sayfalar: önce internet, yoksa kayıtlı kopya. Resim/ikon/3D kütüphane: önce kayıtlı kopya. */
-const VERSION = "lbl-mp-v4";
+const VERSION = "lbl-mp-v4.1";
 const CORE = ["./", "./index.html", "./manifest.json", "./assets/icons/icon-192.png", "./assets/icons/icon-512.png"];
 /* büyük dosyalar kurulumu bekletmesin: uygulama hazır olduktan sonra arka planda kaydedilir */
-const LATER = ["./sim/moon.html?v=mp-v4", "./sim/mars.html?v=mp-v4", "./assets/lib/three.module.min.js", "./assets/lib/lbl-systems.js", "./assets/lib/lbl-multiplayer.js", "./assets/lib/lbl-progression.js"];
+const LATER = ["./sim/moon.html?v=mp-v4.1", "./sim/mars.html?v=mp-v4.1", "./assets/lib/three.module.min.js", "./assets/lib/lbl-systems.js", "./assets/lib/lbl-multiplayer.js", "./assets/lib/lbl-progression.js"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

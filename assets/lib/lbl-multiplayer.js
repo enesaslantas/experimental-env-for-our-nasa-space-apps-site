@@ -5,7 +5,7 @@
    - Ortak Paylasilan Araclar (Rover & Kasif-1) + Spawn Noktasinda Otomatik Yeniden Dogma
    - Kalici Online 3B Insa (Base Building) Senkronizasyonu (Ciksan da Silinmez!)
    ========================================================= */
-import { attachTrunkToHeli, animateHeliTrunk, buildFuelCanister } from "lbl-sys";
+import { attachTrunkToHeli, animateHeliTrunk, buildFuelCanister } from "./lbl-systems.js";
 
 const FIREBASE_SDK_VER = "10.14.1";
 const MAX_PASSENGERS = 2;
